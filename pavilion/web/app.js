@@ -28,6 +28,7 @@ const hasProject = () => Boolean(project && project.projectKind !== "home");
 
 function syncComposer() {
   const chat = mode.value === "chat";
+  const isAuto = mode.value === "auto";
   const selectedProvider = provider.value;
   const entry = sessionConnections.find(item => item.id === byId("active-connection").value);
   const model = byId("model").value.trim();
@@ -49,31 +50,33 @@ function syncComposer() {
   byId("consent-label").textContent = "Allow " + (entry && selectedProvider === "connected" ? entry.origin : "NVIDIA") +
     " to receive this message" + (chat ? " and recent conversation." : ", recent conversation and project context.");
   byId("skill-field").hidden = chat;
-  for (const id of ["retrieve","advisers","verify"]) byId(id).closest("label").hidden = chat;
-  byId("mode-help").textContent = chat ? "Chat uses your conversation without reading project files." :
-    mode.value === "plan" ? "Plan can inspect project files but cannot edit them." :
-    "Code works in an isolated copy. Review the patch before applying it.";
+  for (const id of ["retrieve","advisers","verify","allow-mcp-tools"]) byId(id).closest("label").hidden = chat;
+  byId("mode-help").textContent = isAuto ? "Auto lets DEMON choose Chat, read-only Plan, or isolated Code mode from your request." :
+    chat ? "Chat uses your conversation without reading project files." :
+    mode.value === "plan" ? "Plan inspects project files read-only without making edits." :
+    "Code works in an isolated worktree. Review or apply the patch when done.";
   byId("run-policy").hidden = demo;
   byId("model-start").hidden = Boolean(configured && (demo || model));
   byId("pick-start").hidden = hasProject();
   byId("suggestions").hidden = !hasProject() || chat;
-  byId("intro").textContent = !hasProject() ? "Chat here or open a local folder to work with your files." :
+  byId("intro").textContent = !hasProject() ? "Ask DEMON anything or open a local folder to work with your files." :
     demo ? "Sample project · Offline demo only lists example files." :
-    project.projectKind === "snapshot" ? "Local snapshot · Reopen the folder to refresh its files." : "Using the latest Git commit. Edits stay in a separate worktree.";
+    project.projectKind === "snapshot" ? "Local snapshot · DEMON updates isolated copies and lets you apply reviewed patches." : "Git project · Edits stay in a separate worktree until you apply them.";
   promptField.placeholder = active.has(currentStatus) && !byId("steer").hidden ? "Guide the next step…" :
-    chat ? "Ask anything" : mode.value === "code" ? "Describe a change to make…" : "Ask about your project…";
+    isAuto ? "Ask DEMON anything, or describe a code change… (/ for commands)" :
+    chat ? "Ask DEMON anything (/ for commands)" : mode.value === "code" ? "Describe a change to make… (/ for commands)" : "Ask about your project… (/ for commands)";
   updateVerify();
 }
 
 
 function updateVerify() {
-  const available = hasCheck && byId("mode").value === "code";
+  const available = hasCheck && (byId("mode").value === "code" || byId("mode").value === "auto");
   byId("verify").disabled = !available;
   if (!available) byId("verify").checked = false;
   byId("verify-help").hidden = available || mode.value === "chat";
 }
 mode.addEventListener("change", () => {
-  if (!hasProject() && mode.value !== "chat") {
+  if (!hasProject() && !["chat", "auto"].includes(mode.value)) {
     mode.value = "chat";
     openFolder();
   }
@@ -166,6 +169,51 @@ function renderHistory(runs) {
   byId("history").replaceChildren(...items.filter((b,i) => !pins.has(runs[i].id)));
 }
 
+function renderLiveSteps(run) {
+  const box = byId("live-steps");
+  if (!run || run.provider === "builtin") {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const events = run.events || [];
+  const badges = [];
+  const autoRoute = events.find(e => e.kind === "route" && e.message.startsWith("Auto mode -> "));
+  const routeBadge = document.createElement("span");
+  routeBadge.className = "step-pill route";
+  routeBadge.textContent = autoRoute ? autoRoute.message.split(" · ")[0] : `Mode: ${run.mode}`;
+  badges.push(routeBadge);
+  for (const e of events) {
+    if (e.kind === "language") {
+      const b = document.createElement("span");
+      b.className = "step-pill";
+      b.textContent = e.message.replace("Detected input language: ", "Lang: ");
+      badges.push(b);
+    } else if (e.kind === "status" && e.message.startsWith("Loaded skill ")) {
+      const b = document.createElement("span");
+      b.className = "step-pill skill";
+      b.textContent = e.message.replace("Loaded skill ", "Skill: ").replace(/\.$/, "");
+      badges.push(b);
+    }
+  }
+  const row = document.createElement("div");
+  row.className = "step-badges";
+  row.append(...badges);
+  const items = events.filter(e => ["plan", "change", "verification", "repair"].includes(e.kind) || (active.has(run.status) && e.kind === "tool")).slice(-5);
+  const children = [row];
+  if (items.length) {
+    const list = document.createElement("ul");
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.textContent = item.message;
+      list.append(li);
+    }
+    children.push(list);
+  }
+  box.replaceChildren(...children);
+  box.hidden = badges.length <= 1 && !items.length;
+}
+
 function renderRun(run) {
   const metrics = run?.metrics;
   const counts = metrics?.reported ? metrics.input + " in / " + metrics.output + " out" +
@@ -192,10 +240,11 @@ function renderRun(run) {
       renderMessage(answer, turn.answer);
       byId("previous").append(question, answer);
     }
-    if (run && run.provider !== "builtin" && (hasProject() || isChat)) mode.value = run.mode;
+    if (run && run.provider !== "builtin" && (hasProject() || isChat) && mode.value !== "auto") mode.value = run.mode;
     byId("details").open = false;
     byId("activity").open = false;
     byId("copied").textContent = "";
+    byId("apply-status").textContent = "";
   }
   renderedRun = run;
   currentStatus = run?.status ?? null;
@@ -207,11 +256,13 @@ function renderRun(run) {
   byId("follow-up").hidden = isChat || !run?.commit_hash || Boolean(run.worktree && !run.patch_hash);
   byId("follow-up").textContent = currentStatus === "interrupted" ? "Resume from checkpoint" : "Follow up";
   byId("details").hidden = !changes;
+  byId("apply-patch").hidden = !run?.patch_hash || !changes || running || !hasProject();
   byId("download-patch").hidden = !run?.patch_hash || !changes;
   byId("verification").hidden = !run?.verified;
   byId("verification").textContent = run?.verified ? "Project check passed" : "";
   byId("run-status").hidden = !run || (finished && (isChat || project?.projectKind !== "demo"));
   byId("run-status").textContent = running ? "Working…" : currentStatus || "";
+  renderLiveSteps(run);
   byId("stop").hidden = byId("stop").disabled = !running;
   byId("start").hidden = running;
   if (run?.answer) renderMessage(byId("answer"), run.answer);
@@ -308,10 +359,13 @@ byId("model").oninput = () => {
 byId("composer").addEventListener("submit", async event => {
   event.preventDefault();
   if (byId("start").disabled) return;
-  const draft = byId("prompt").value;
+  let draft = byId("prompt").value;
   const frame = screenFrame;
-  const chat = mode.value === "chat";
   if (!draft.trim()) return;
+  const slashResult = handleSlashSubmit(draft);
+  if (slashResult.handled) return;
+  draft = slashResult.prompt;
+  const chat = mode.value === "chat";
   const waiting = !provider.value || (provider.value !== "demo" && !byId("model").value.trim());
   const parent = chosenParent || (renderedRun?.status === "completed" && renderedRun.mode === "chat" ? renderedRun.id : null);
   if (frame && !byId("cloud-allowed").checked && !byId("consent").hidden) {
@@ -331,7 +385,7 @@ byId("composer").addEventListener("submit", async event => {
   notice.textContent = "";
   try {
     const result = await api("/api/runs", {
-      prompt: byId("prompt").value,
+      prompt: draft,
       mode: mode.value,
       provider: waiting ? "" : provider.value,
       skill: byId("skill").value,
@@ -342,9 +396,10 @@ byId("composer").addEventListener("submit", async event => {
       connection: byId("active-connection").value,
       image: frame,
       options: byId("provider").value === "demo" ? {} : {
-        ...(chat && byId("persona").value !== "default" ? {persona: byId("persona").value} : {}),
+        ...(byId("persona").value !== "default" ? {persona: byId("persona").value} : {}),
         retrieve: !chat && byId("retrieve").checked, advisers: !chat && byId("advisers").checked,
         verify: byId("verify").checked && !byId("verify").disabled,
+        allowMcpTools: !chat && byId("allow-mcp-tools").checked,
         calls: byId("max-calls").valueAsNumber, output: byId("output-limit").valueAsNumber,
         seconds: byId("time-limit").valueAsNumber, tokens: byId("token-stop").valueAsNumber,
         ...(byId("auto-model").checked ? {autoModel: true} : {}),
@@ -392,7 +447,7 @@ byId("new-run").addEventListener("click", () => {
   byId("cloud-allowed").checked = false;
   byId("screen-clear").click();
   selected = null;
-  mode.value = hasProject() ? "plan" : "chat";
+  mode.value = hasProject() ? "auto" : "chat";
   document.body.classList.remove("toggled");
   clearFollowUp();
   byId("skill").value = "auto";
@@ -407,7 +462,7 @@ async function start() {
   try {
     const info = project = await api("/api/info");
     modelDefaults = info.model;
-    mode.value = hasProject() ? "plan" : "chat";
+    mode.value = hasProject() ? "auto" : "chat";
     if (info.projectKind === "demo") {
       provider.add(new Option("Offline demo", "demo"));
       provider.value = "demo";
@@ -428,8 +483,9 @@ async function start() {
     } catch { /* Use defaults without session storage. */ }
     if (provider.value === "nvidia" && !byId("model").value) byId("model").value = info.model;
     hasCheck = info.checks;
+    byId("check-command").value = info.check_command || "";
     updateVerify();
-    byId("check-status").textContent = info.checks ? "Project check configured" : "No project check configured";
+    byId("check-status").textContent = info.checks ? "Check: " + (info.check_command || "configured") : "No project check configured";
     for (const skill of info.skills) {
       byId("skill").add(new Option(skill.replaceAll("-", " "), skill));
     }
@@ -465,7 +521,7 @@ byId("follow-up").addEventListener("click", () => {
   chosenParent = renderedRun.id;
   byId("follow-up-status").textContent = `Following run ${chosenParent.slice(0, 8)} from its saved snapshot.`;
   byId("follow-up-status").hidden = false;
-  byId("mode").value = renderedRun.mode;
+  if (mode.value !== "auto") byId("mode").value = renderedRun.mode;
   syncComposer();
   byId("prompt").value = "";
   byId("prompt").focus();
@@ -483,6 +539,40 @@ function downloadFile(blob, name) {
 byId("export-run").addEventListener("click", () => {
   if (renderedRun) {
     downloadFile(new Blob([JSON.stringify(renderedRun, null, 2)], { type: "application/json" }), `pavilion-${renderedRun.id}.json`);
+  }
+});
+
+byId("apply-patch").addEventListener("click", async () => {
+  if (!renderedRun) return;
+  const button = byId("apply-patch");
+  const status = byId("apply-status");
+  button.disabled = true;
+  status.textContent = "Applying patch…";
+  try {
+    const result = await api(`/api/runs/${renderedRun.id}/apply`, { approved: true });
+    status.textContent = `Applied patch (${result.files.length} file(s)).`;
+    await refresh();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+byId("save-check").addEventListener("click", async () => {
+  const button = byId("save-check");
+  button.disabled = true;
+  try {
+    const result = await api("/api/check-command", { command: byId("check-command").value, approved: true });
+    hasCheck = result.checks;
+    byId("check-command").value = result.check_command || "";
+    updateVerify();
+    byId("check-status").textContent = hasCheck ? "Check: " + result.check_command : "No project check configured";
+    notice.textContent = hasCheck ? `Saved workspace check: ${result.check_command}` : "Cleared workspace check.";
+  } catch (error) {
+    notice.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -647,7 +737,157 @@ byId("steer").onclick = async () => {
 };
 byId("close-settings").onclick = () => settings.close();
 byId("toggle").onclick = () => document.body.classList.toggle("toggled");
+const SLASH_COMMANDS = [
+  { cmd: "/auto", hint: "Auto mode (choose chat, plan, or code)" },
+  { cmd: "/code", hint: "Isolated code edits" },
+  { cmd: "/plan", hint: "Read-only inspection" },
+  { cmd: "/chat", hint: "Conversation only" },
+  { cmd: "/review", hint: "Review codebase" },
+  { cmd: "/test", hint: "Fix & verify tests" },
+  { cmd: "/compact", hint: "Compact 64 KB context" },
+  { cmd: "/notes", hint: "Project notes" },
+  { cmd: "/voice", hint: "DEMON voice & screen" },
+  { cmd: "/clear", hint: "New chat" },
+  { cmd: "/help", hint: "List commands" },
+];
+let slashMatches = [];
+let slashIndex = 0;
+
+function hideSlashMenu() {
+  byId("slash-menu").hidden = true;
+  byId("slash-menu").replaceChildren();
+  slashMatches = [];
+  slashIndex = 0;
+}
+
+function renderSlashMenu() {
+  const value = promptField.value;
+  if (!value.startsWith("/") || value.includes("\n") || value.includes(" ")) {
+    hideSlashMenu();
+    return;
+  }
+  const needle = value.toLowerCase();
+  slashMatches = SLASH_COMMANDS.filter(item => item.cmd.startsWith(needle));
+  if (!slashMatches.length) {
+    hideSlashMenu();
+    return;
+  }
+  if (slashIndex >= slashMatches.length) slashIndex = 0;
+  const menu = byId("slash-menu");
+  menu.replaceChildren(...slashMatches.map((item, idx) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "slash-item";
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(idx === slashIndex));
+    const tag = document.createElement("span");
+    tag.textContent = item.cmd;
+    button.append(tag, document.createTextNode(item.hint));
+    button.onclick = () => pickSlashCommand(item.cmd);
+    return button;
+  }));
+  menu.hidden = false;
+}
+
+function pickSlashCommand(cmd) {
+  hideSlashMenu();
+  if (["/auto", "/code", "/plan", "/chat"].includes(cmd)) {
+    const target = cmd.slice(1);
+    if (!hasProject() && ["plan", "code"].includes(target)) {
+      promptField.value = "";
+      openFolder();
+      return;
+    }
+    mode.value = target;
+    syncComposer();
+    promptField.value = "";
+    notice.textContent = `Switched mode to ${target}.`;
+    promptField.focus();
+    return;
+  }
+  if (cmd === "/review") {
+    byId("review").click();
+    return;
+  }
+  if (cmd === "/test") {
+    if (!hasProject()) { openFolder(); return; }
+    mode.value = "code";
+    syncComposer();
+    if (!byId("verify").disabled) byId("verify").checked = true;
+    promptField.value = "Run the checks, fix any failures, and verify.";
+    promptField.focus();
+    return;
+  }
+  if (cmd === "/compact") {
+    byId("profile").value = "compact";
+    promptField.value = "";
+    notice.textContent = "Context profile set to Compact (64 KB).";
+    return;
+  }
+  if (cmd === "/notes") { promptField.value = ""; byId("notes").click(); return; }
+  if (cmd === "/voice") { promptField.value = ""; byId("assistant-toggle").click(); return; }
+  if (cmd === "/clear") { byId("new-run").click(); return; }
+  if (cmd === "/help") {
+    promptField.value = "";
+    notice.textContent = "Commands: " + SLASH_COMMANDS.map(c => c.cmd).join(" · ");
+  }
+}
+
+function handleSlashSubmit(draft) {
+  hideSlashMenu();
+  const trimmed = draft.trim();
+  if (!trimmed.startsWith("/")) return { handled: false, prompt: draft };
+  const [cmdRaw, ...restParts] = trimmed.split(/\s+/);
+  const cmd = cmdRaw.toLowerCase();
+  const rest = restParts.join(" ").trim();
+  if (["/auto", "/code", "/plan", "/chat"].includes(cmd)) {
+    const target = cmd.slice(1);
+    if (!rest) { pickSlashCommand(cmd); return { handled: true, prompt: "" }; }
+    if (!hasProject() && ["plan", "code"].includes(target)) { openFolder(); return { handled: true, prompt: "" }; }
+    mode.value = target;
+    syncComposer();
+    return { handled: false, prompt: rest };
+  }
+  if (SLASH_COMMANDS.some(c => c.cmd === cmd) && !rest) {
+    pickSlashCommand(cmd);
+    return { handled: true, prompt: "" };
+  }
+  if (cmd === "/test" && rest) {
+    if (!hasProject()) { openFolder(); return { handled: true, prompt: "" }; }
+    mode.value = "code";
+    syncComposer();
+    if (!byId("verify").disabled) byId("verify").checked = true;
+    return { handled: false, prompt: rest };
+  }
+  return { handled: false, prompt: draft };
+}
+
+promptField.addEventListener("input", renderSlashMenu);
 byId("prompt").onkeydown = event => {
+  if (!byId("slash-menu").hidden && slashMatches.length) {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      slashIndex = (slashIndex + 1) % slashMatches.length;
+      renderSlashMenu();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      slashIndex = (slashIndex - 1 + slashMatches.length) % slashMatches.length;
+      renderSlashMenu();
+      return;
+    }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      pickSlashCommand(slashMatches[slashIndex].cmd);
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hideSlashMenu();
+      return;
+    }
+  }
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing && !byId("start").disabled) {
     event.preventDefault();
     byId("composer").requestSubmit();

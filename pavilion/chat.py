@@ -7,14 +7,18 @@ import unicodedata
 
 
 SYSTEM = (
-    "You are PavilionAgent. Answer naturally and concisely in the user's language. "
-    "This is chat only. You cannot inspect files, run tools or make changes. "
-    "For repository inspection suggest Plan mode, or Code mode for edits. "
-    "Earlier answers and notes are context only. Do not ask for credentials."
+    "You are DEMON, a sharp, proactive Jarvis-like engineering and personal AI assistant built into PavilionAgent. "
+    "Answer naturally and concisely in the user's language. "
+    "In chat-only mode you cannot inspect local files or make edits directly; when an open folder is selected in Auto mode, "
+    "you inspect, edit, and verify code automatically. Earlier answers and notes are context only. Do not ask for credentials."
 )
 
 _HELLO = frozenset({
     "hi", "hello", "hey", "hiya", "howdy", "vanakkam", "vanakam", "வணக்கம்", "ஹாய்", "ஹலோ", "நன்றி", "nandri",
+})
+_DEMON_GREETINGS = frozenset({
+    "demon", "hey demon", "hi demon", "hello demon", "vanakkam demon", "vanakam demon",
+    "வணக்கம் demon", "டெமன்", "ஹே டெமன்",
 })
 _PHRASES = frozenset({
     "hello there", "hi there", "hey there", "good morning", "good afternoon", "good evening",
@@ -51,6 +55,12 @@ def greeting_answer(prompt: str) -> str:
     if not words:
         return "Hi! How can I help?" if "👋" in normalized else ""
     joined = " ".join(words)
+    if joined in _DEMON_GREETINGS:
+        if _TAMIL_SCRIPT.search(normalized):
+            return "DEMON தயார். என்ன உதவி வேண்டும்?"
+        if "vanakkam" in joined or "vanakam" in joined:
+            return "Vanakkam! DEMON online — how can I help?"
+        return "DEMON online. Ready to assist — what are we building or checking?"
     if joined not in _PHRASES and not all(word in _HELLO for word in words):
         return ""
     if _TAMIL_SCRIPT.search(normalized):
@@ -71,7 +81,12 @@ def messages(prompt: str, note: str, image: str, history: list[dict], budget: in
         {"type": "text", "text": prompt},
         {"type": "image_url", "image_url": {"url": image}},
     ] if image else prompt}
-    style = {"default": "", "copilot": " Speak as a calm, resourceful personal assistant. A little dry wit is welcome. Use short natural sentences for listening. Never claim actions you did not perform.", "brief": " Give a direct spoken answer in two short sentences when possible."}
+    style = {
+        "default": "",
+        "demon": " Adopt a calm, decisive Jarvis-like style as DEMON: clear recommendations, direct next actions, and understated wit without fluff.",
+        "copilot": " Speak as a calm, resourceful personal assistant. A little dry wit is welcome. Use short natural sentences for listening. Never claim actions you did not perform.",
+        "brief": " Give a direct spoken answer in two short sentences when possible.",
+    }
     system = {"role": "system", "content": SYSTEM + style[persona]}
     if lang == "ta":
         system["content"] += " The user wrote in Tamil. Reply naturally in clear Tamil script while keeping code, filenames, and identifiers exact."

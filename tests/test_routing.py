@@ -1,5 +1,5 @@
 import unittest
-from pavilion.routing import choose, prioritize
+from pavilion.routing import choose, infer_mode, prioritize
 from pavilion.agent import READ_TOOLS
 
 class RoutingTests(unittest.TestCase):
@@ -17,3 +17,12 @@ class RoutingTests(unittest.TestCase):
         names = prioritize(tools, "fix browser MCP", ["debug", "visual-qa"])
         self.assertEqual(names, ["find_context", "read_file"])
         self.assertCountEqual(READ_TOOLS, tools)
+
+    def test_infer_mode_routing(self):
+        self.assertEqual(infer_mode("Fix bug in counter.py", has_project=False)[0], "chat")
+        self.assertEqual(infer_mode("Who are you?", has_project=True)[0], "chat")
+        self.assertEqual(infer_mode("Explain counter.py architecture", has_project=True)[0], "plan")
+        self.assertEqual(infer_mode("Review auth.py for issues", has_project=True)[0], "plan")
+        self.assertEqual(infer_mode("Fix bug in counter.py", has_project=True)[0], "code")
+        self.assertEqual(infer_mode("counter.py la bug fix pannu", has_project=True)[0], "code")
+        self.assertEqual(infer_mode("புதிய கோப்பு உருவாக்கு", has_project=True)[0], "code")

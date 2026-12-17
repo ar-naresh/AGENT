@@ -263,8 +263,10 @@ class Workspace:
         if self.revision or "\\" in name:
             raise WorkspaceError("Choose a relative path in a writable worktree.")
         target = self._resolve_file(name)
-        if not target.parent.is_dir():
-            raise WorkspaceError("Choose a file in an existing project directory.")
+        if not target.parent.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+        elif not target.parent.is_dir():
+            raise WorkspaceError("Parent path is not a directory.")
         with target.open("xb") as stream:
             stream.write(data)
         try:
@@ -273,6 +275,46 @@ class Workspace:
             target.unlink(missing_ok=True)
             raise
         self.tracked.add(name)
+
+    def write(self, name: str, content: str) -> str:
+        """Create a new text file or atomically overwrite an existing eligible file."""
+        if self.revision or "\\" in name or not isinstance(name, str) or not isinstance(content, str):
+            raise WorkspaceError("Use a relative file path and text body in a writable worktree.")
+        data = content.encode("utf-8")
+        if len(data) > MAX_FILE_BYTES or SECRET_MARKERS.search(content):
+            raise WorkspaceError("File exceeds the content limit or contains a credential marker.")
+        if name in self.tracked:
+            candidate = self._path(name)
+            descriptor, temporary_name = tempfile.mkstemp(prefix=".pavilion-", dir=candidate.parent)
+            temporary = Path(temporary_name)
+            try:
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.write(data)
+                temporary.chmod(candidate.stat().st_mode & 0o777)
+                os.replace(temporary, candidate)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return "updated"
+        self._create_bytes(name, data)
+        return "created"
+
+    def delete(self, name: str) -> None:
+        """Delete an eligible tracked file from the writable worktree."""
+        if self.revision or "\\" in name or not isinstance(name, str):
+            raise WorkspaceError("Choose a relative path in a writable worktree.")
+        candidate = self._path(name)
+        candidate.unlink()
+        git(self.root, "rm", "-f", "--cached", "--ignore-unmatch", "-q", "--", name)
+        self.tracked.discard(name)
+
+    def status_diff(self) -> dict:
+        """Return changed files and a bounded diff against HEAD."""
+        status_lines = [line for line in git(self.root, "status", "--porcelain", "-uall").splitlines() if line.strip()]
+        diff = git_bytes(self.root, "diff", "--no-ext-diff", "--no-textconv", "HEAD", "--").decode("utf-8", "replace")
+        return {
+            "files": status_lines[:100],
+            "diff": diff[:16_000] + ("\n[Diff truncated]" if len(diff) > 16_000 else ""),
+        }
 
     def replace(self, name: str, old: str, new: str) -> None:
         if self.revision:

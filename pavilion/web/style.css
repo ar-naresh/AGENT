@@ -198,3 +198,17 @@ input[type=checkbox] {accent-color:var(--blue);margin:2px 0}
 @media(prefers-reduced-motion:no-preference){.listening .orb{animation:pulse-assistant 1.8s ease-in-out infinite alternate}}
 @keyframes pulse-assistant{to{box-shadow:0 0 24px #41eaff88;transform:scale(1.06)}}
 @media(max-width:670px){#assistant-toggle{font-size:0;gap:0;padding:8px}#assistant-dock{gap:8px}}
+.live-steps{margin:8px 0 14px;padding:10px 12px;border:1px solid #323232;border-radius:12px;background:#202020;display:grid;gap:7px;font-size:13px}
+.step-badges{display:flex;flex-wrap:wrap;gap:6px}
+.step-pill{background:#2d2d2d;border:1px solid #3e3e3e;border-radius:999px;padding:2px 9px;font-size:12px;color:#d6e4f2}
+.step-pill.route{border-color:#2d5c86;color:#9ed4ff}
+.step-pill.skill{border-color:#3a523e;color:#bce6c2}
+.live-steps ul{margin:0;padding-left:18px;color:#cfcfcf}
+.live-steps li{margin:2px 0;overflow-wrap:anywhere}
+.slash-menu{display:flex;flex-wrap:wrap;gap:6px;padding:6px 4px 10px;border-bottom:1px solid #404040;margin-bottom:8px}
+.slash-item{background:#262626;color:#eaeaea;border:1px solid #444;border-radius:9px;padding:4px 9px;font-size:12px;gap:6px}
+.slash-item span{color:#9cc7ff;font-family:Consolas,monospace}
+.slash-item[aria-selected=true]{background:#345685;border-color:#699ff0;color:#fff}
+.check-config{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:10px 0}
+.check-config label{flex:1 1 240px}
+#apply-status{font-size:13px}

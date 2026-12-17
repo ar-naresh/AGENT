@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -153,3 +154,70 @@ class FolderTests(unittest.TestCase):
         token = reload()
         self.assertEqual(api("memory")["note"], "git note")
         self.assertEqual(len(api("jobs")["jobs"]), 1)
+
+    def test_http_apply_patch_and_check_command_on_git_and_snapshot(self):
+        agent = Agent(home_repository(self.home), self.home / "state")
+        self.addCleanup(agent.shutdown)
+        server = serve(agent, 0, kind="home")
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}"
+
+        def reload():
+            with urlopen(base, timeout=5) as response:
+                return re.search(r'name="pavilion-token" content="([^"]+)"', response.read().decode()).group(1)
+
+        def api(path, data=None):
+            request = Request(base + "/api/" + path, data=json.dumps(data).encode() if data is not None else None,
+                              headers={"X-Pavilion-Token": token, "Content-Type": "application/json"})
+            with urlopen(request, timeout=20) as response:
+                return json.load(response)
+
+        token = reload()
+        # Open plain folder (snapshot mode) and test Auto mode + check command + apply patch.
+        source = self.folder / "app.py"
+        source.write_text("VALUE = 1\n", encoding="utf-8")
+        api("projects/open", {"path": str(self.folder)})
+        token = reload()
+        chk = api("check-command", {"command": "python -m unittest -q", "approved": True})
+        self.assertTrue(chk["checks"])
+        self.assertIn("unittest", api("info")["check_command"])
+        script = Scripted([
+            {"tool_calls": [call("replace_text", path="app.py", old="VALUE = 1", new="VALUE = 42")]},
+            {"content": "Updated VALUE to 42."},
+        ])
+        with patch("pavilion.agent.Demo", return_value=script):
+            started = api("runs", {"prompt": "Change VALUE to 42 in app.py", "mode": "auto", "provider": "demo", "model": "demo"})
+        self.assertEqual(started["mode"], "code")
+        for _ in range(120):
+            run = api("runs/" + started["id"])
+            if run["status"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(run["status"], "completed")
+        self.assertEqual(source.read_text(encoding="utf-8"), "VALUE = 1\n")
+        applied = api(f"runs/{started['id']}/apply", {"approved": True})
+        self.assertTrue(applied["applied"])
+        self.assertEqual(source.read_text(encoding="utf-8"), "VALUE = 42\n")
+
+        # Switch to Git repo and apply a patch cleanly too.
+        repo = init_repo(self.root / "git_apply")
+        api("projects/open", {"path": str(repo)})
+        token = reload()
+        git_script = Scripted([
+            {"tool_calls": [call("write_file", path="src/helper.py", content="def greet():\n    return 'hi'\n")]},
+            {"content": "Created src/helper.py."},
+        ])
+        with patch("pavilion.agent.Demo", return_value=git_script):
+            git_run = api("runs", {"prompt": "Create src/helper.py", "mode": "auto", "provider": "demo", "model": "demo"})
+        self.assertEqual(git_run["mode"], "code")
+        for _ in range(120):
+            g = api("runs/" + git_run["id"])
+            if g["status"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(g["status"], "completed")
+        self.assertFalse((repo / "src" / "helper.py").exists())
+        api(f"runs/{git_run['id']}/apply", {"approved": True})
+        self.assertIn("def greet", (repo / "src" / "helper.py").read_text(encoding="utf-8"))

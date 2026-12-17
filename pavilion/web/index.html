@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="pavilion-token" content="__PAVILION_TOKEN__">
-  <title>PavilionAgent</title>
+  <title>DEMON · PavilionAgent</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/format.js"></script>
   <script defer src="/app.js"></script>
@@ -15,7 +15,7 @@
 <body>
 <main class="layout">
   <aside class="sidebar" id="sidebar" aria-label="Chats and projects">
-    <div class="brand">PavilionAgent<button class="icon" id="search-chats" title="Search chats" aria-label="Search chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"/></svg></button></div>
+    <div class="brand">DEMON<button class="icon" id="search-chats" title="Search chats" aria-label="Search chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"/></svg></button></div>
     <input id="history-search" hidden placeholder="Search chats" aria-label="Search chats" type="search" autocomplete="off">
     <nav>
       <button id="new-run" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8-4 1z"/></svg> New chat</button>
@@ -46,13 +46,13 @@
       <button id="project-trigger" title="Open folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1H7l-3 9H3z M4 19h15l3-9"/></svg> <span id="repository">Open folder</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <strong id="thread-name" hidden>New chat</strong>
       <span id="connection" role="status"></span>
-      <button type="button" id="assistant-toggle" aria-expanded="false" title="Voice and screen assistant"><span class="orb"></span> Assistant</button>
+      <button type="button" id="assistant-toggle" aria-expanded="false" title="DEMON voice and screen assistant"><span class="orb"></span> DEMON</button>
       <button id="pin" class="icon" aria-label="Pin chat" title="Pin chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0-1 8-3 3v1h12v-1l-3-3-1-8 M12 15v6"/></svg></button>
       <button id="panel" class="icon" aria-label="Chat details" title="Chat details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 18h10m4 0h4 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M3 12h10m4 0h4 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg></button>
     </header>
     <div id="conversation">
       <div id="welcome">
-        <h1>What should we work on?</h1>
+        <h1>DEMON is ready. What should we build?</h1>
         <p id="intro"></p>
         <div id="setup"><button id="pick-start" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1H7l-3 9H3z M4 19h15l3-9"/></svg> Open folder</button><button id="model-start" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5"/></svg> Connect model</button></div>
         <div id="suggestions" hidden><button class="quiet">Explain this project</button><button class="quiet">Review the code</button><button class="quiet">Plan a change</button></div>
@@ -61,6 +61,7 @@
         <div id="previous"></div>
         <div class="question" id="question"></div>
         <div id="run-status" class="status" role="status" hidden></div>
+        <div id="live-steps" class="live-steps" hidden aria-live="polite"></div>
         <figure id="guide" hidden>
           <canvas id="guide-frame"></canvas>
           <figcaption id="guide-label"></figcaption>
@@ -70,7 +71,11 @@
         <p id="verification" class="secondary" hidden></p>
         <details id="details" hidden>
           <summary>Worktree changes</summary><div id="files"></div>
-          <button class="quiet" id="download-patch">Download patch</button>
+          <div class="actions">
+            <button class="quiet" id="apply-patch" hidden>Apply patch to folder</button>
+            <button class="quiet" id="download-patch">Download patch</button>
+            <span id="apply-status" class="secondary" role="status"></span>
+          </div>
           <p id="worktree"></p><pre id="diff"></pre>
         </details>
         <div class="actions" id="run-actions" hidden>
@@ -98,29 +103,30 @@
       </details>
     </div>
     <form id="composer">
-      <section id="assistant-dock" hidden aria-label="Desktop assistant">
+      <section id="assistant-dock" hidden aria-label="DEMON desktop assistant">
         <div class="orb" aria-hidden="true"></div>
         <div class="head"><b id="assistant-state">Ready</b>
-          <small id="assistant-hint" role="status">Speak locally or share one window for guidance.</small></div>
+          <small id="assistant-hint" role="status">DEMON · Say “Hey Demon” / “Hey Jarvis”, or share one window.</small></div>
         <button type="button" id="dictate-now">Dictate once</button>
         <button type="button" id="listen-toggle">Start listening</button>
         <button type="button" id="see-toggle">Screen</button>
         <button type="button" id="guide-now" hidden>Use latest frame</button>
         <button type="button" id="assistant-close" aria-label="Close assistant">×</button>
         <div class="assistant-options">
-          <select id="persona" aria-label="Personality"><option value="default">Natural</option><option value="copilot">Calm companion</option><option value="brief">Brief</option></select>
+          <select id="persona" aria-label="Personality"><option value="demon">DEMON (Jarvis)</option><option value="default">Natural</option><option value="copilot">Calm companion</option><option value="brief">Brief</option></select>
           <label><input type="checkbox" id="handsfree"> Send spoken chats to selected model and read replies</label>
         </div>
         <small id="live-changes" hidden></small>
       </section>
       <p id="follow-up-status" class="secondary" hidden></p>
       <p id="screen-attachment" class="secondary" hidden>One screen frame attached.</p>
+      <div id="slash-menu" class="slash-menu" hidden role="listbox" aria-label="Slash commands"></div>
       <label for="prompt" class="sr">Request</label>
-      <textarea id="prompt" rows="2" maxlength="12000" required placeholder="Ask anything"></textarea>
+      <textarea id="prompt" rows="2" maxlength="12000" required placeholder="Ask DEMON anything, or type / for commands"></textarea>
       <div id="toolbar">
         <button id="customize" type="button" class="icon" aria-label="Tools and options" title="Tools and options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
         <select id="mode" aria-label="Mode">
-          <option value="chat">Chat</option><option value="plan">Plan</option><option value="code">Code</option>
+          <option value="auto">Auto</option><option value="chat">Chat</option><option value="plan">Plan</option><option value="code">Code</option>
         </select>
         <button id="select-model" type="button"><span id="model-title">Connect model</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <span id="microphone" hidden><button id="dictate" type="button" class="icon" aria-label="Dictate" title="Dictate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4"/></svg></button><button id="cancel-recording" type="button" class="quiet" hidden>Discard</button></span>
@@ -173,7 +179,12 @@
             <label class="consent"><input type="checkbox" id="retrieve" checked> Find relevant code before answering</label>
             <label class="consent"><input type="checkbox" id="advisers"> Read-only review with code excerpts · Auto uses up to one extra request, manual mode uses two in parallel</label>
             <label class="consent"><input type="checkbox" id="verify" disabled> Require a patch and passing checks with up to two repair prompts</label>
-            <p class="secondary" id="verify-help">Requires Code mode and a check configured at launch.</p>
+            <label class="consent"><input type="checkbox" id="allow-mcp-tools"> Allow agent runs to call tools from configured MCP servers</label>
+            <p class="secondary" id="verify-help">Set a workspace check command below (or pass --check-argv at launch).</p>
+            <div class="check-config">
+              <label>Workspace check command<input id="check-command" maxlength="300" autocomplete="off" placeholder="e.g. python -m unittest discover -s tests -v"></label>
+              <button type="button" id="save-check" class="quiet">Save check</button>
+            </div>
             <div class="settings">
               <label>Max requests<input type="number" min="1" max="30" id="max-calls" value="16" required></label>
               <label>Output tokens per call<input type="number" min="256" max="4096" id="output-limit" value="4096" required></label>
@@ -302,7 +313,7 @@
       </div>
   <details id="audio-settings">
     <summary>Voice</summary>
-    <p class="secondary">The Assistant listens locally for “Hey Jarvis” on Windows. Say the wake phrase, pause, then speak. Say “Jarvis stop” to interrupt. Listening ends after two hours or if the tab stops checking in.</p>
+    <p class="secondary">DEMON listens locally for “Hey Demon” or “Hey Jarvis” on Windows. Say the wake phrase, pause, then speak. Say “Demon stop” or “Jarvis stop” to interrupt. Listening ends after two hours or if the tab stops checking in.</p>
     <label>Playback voice<select id="voice"></select></label>
     <label id="interrupt-label" class="consent" hidden><input id="interrupt-voice" type="checkbox">Use mic to interrupt playback</label>
     <label>Speech language<select id="speech-language"><option value="auto">Auto detect</option><option value="en">English</option><option value="ta">Tamil</option></select></label>

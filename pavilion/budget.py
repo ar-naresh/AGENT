@@ -12,6 +12,7 @@ class Options:
     retrieve: bool = False
     advisers: bool = False
     verify: bool = False
+    allowMcpTools: bool = False
     economyModel: str = ""
     calls: int = 16
     output: int = 4096
@@ -24,9 +25,9 @@ class Options:
         if not isinstance(data, dict) or data.keys() - cls.__annotations__.keys():
             raise ValueError("Unknown run options.")
         value = cls(**data)
-        if value.persona not in ("default", "copilot", "brief"):
+        if value.persona not in ("default", "demon", "copilot", "brief"):
             raise ValueError("Unknown speaking style.")
-        if any(type(flag) is not bool for flag in (value.autoModel, value.retrieve, value.advisers, value.verify)):
+        if any(type(flag) is not bool for flag in (value.autoModel, value.retrieve, value.advisers, value.verify, value.allowMcpTools)):
             raise ValueError("Run switches must be boolean.")
         for name, lo, hi in (("calls", 1, 30), ("output", 256, 4096), ("seconds", 0, 7200), ("tokens", 0, 2000000)):
             number = getattr(value, name)

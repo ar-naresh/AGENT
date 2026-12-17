@@ -17,7 +17,7 @@
     el(id).addEventListener(["history","new-run","project-trigger"].includes(id)?"click":"change",reset);
   }
   const persona=el("persona");
-  try { persona.value=localStorage.getItem("pavilion.style") || "default"; } catch {}
+  try { persona.value=localStorage.getItem("pavilion.style") || "demon"; } catch {}
   persona.onchange=()=>{try{localStorage.setItem("pavilion.style",persona.value);}catch{}};
   async function stop(message="Microphone off.") {
     generation++;
@@ -58,8 +58,8 @@
   document.addEventListener("keydown", e=>{ if(e.key==="Escape" && owner) void stop(); });
   window.addEventListener("pagehide",()=>{void stop();});
   function handle(event) {
-    if (event.kind==="ready") state("Listening","Say “Hey Jarvis”, pause, then speak. “Jarvis stop” interrupts.");
-    if (event.kind==="miss") state("Listening",event.text || "No clear words heard. Say “Hey Jarvis”, pause, then speak.");
+    if (event.kind==="ready") state("Listening","Say “Hey Demon” or “Hey Jarvis”, pause, then speak. “Demon stop” interrupts.");
+    if (event.kind==="miss") state("Listening",event.text || "No clear words heard. Say “Hey Demon” or “Hey Jarvis”, pause, then speak.");
     if (event.kind==="error") { void stop(event.text || "Windows voice unavailable."); return; }
     if (event.kind==="wake" || event.kind==="interrupt") {
       el("stop-voice").click();
@@ -67,7 +67,7 @@
         pending="";
         if(!el("workflow-stop").disabled) el("workflow-stop").click();
       }
-      state(event.kind==="wake"?"Listening now":"Paused",event.kind==="wake"?"Speak your request.":"Playback interrupted. Say “Hey Jarvis” to continue.");
+      state(event.kind==="wake"?"Listening now":"Paused",event.kind==="wake"?"Speak your request.":"Playback interrupted. Say “Hey Demon” or “Hey Jarvis” to continue.");
     }
     if(event.kind!=="transcript" || !event.text?.trim()) return;
     if (promptField.value.trim() || sending || active.has(currentStatus)) {
@@ -96,7 +96,7 @@
       state("Review app","Choose Open selected app to launch.");
       return;
     }
-    if (!hands.checked || approved!==identity() || mode.value!=="chat" || !provider.value ||
+    if (!hands.checked || approved!==identity() || !["chat","auto"].includes(mode.value) || !provider.value ||
         provider.value==="demo" || screenFrame || el("use-memory").checked || chosenParent ||
         el("start").disabled || document.hidden || document.querySelector("dialog[open]")) {
       state("Draft ready","Review your words before sending."); return;
@@ -159,7 +159,7 @@
       pending="";
       if(run.status==="completed" && hands.checked && approved===identity() && owner && !document.hidden) {
         if(el("voice").selectedOptions.length) el("read-answer").click();
-        state("Listening","Say “Jarvis stop” to interrupt or “Hey Jarvis” for another turn.");
+        state("Listening","Say “Demon stop” or “Jarvis stop” to interrupt.");
       } else state("Review","Check the latest response.");
     },
     watch(video){

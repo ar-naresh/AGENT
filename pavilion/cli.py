@@ -52,7 +52,7 @@ def run_desktop(server, url: str) -> None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        webview.create_window("PavilionAgent", url, width=1280, height=840, min_size=(410, 590))
+        webview.create_window("DEMON · PavilionAgent", url, width=1280, height=840, min_size=(410, 590))
         webview.start()
     finally:
         server.shutdown()

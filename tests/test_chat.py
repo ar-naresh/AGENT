@@ -179,3 +179,11 @@ class ChatTests(TestCase):
         plan_run = self.send("counter.py பிழையை பாருங்கள்", mode="plan")
         self.assertEqual(plan_run["status"], "completed")
         self.assertTrue(any("Tamil" in e["message"] for e in plan_run["events"]))
+
+    def test_demon_persona_and_greetings(self):
+        self.assertIn("DEMON online", greeting_answer("Hey Demon"))
+        self.assertIn("DEMON தயார்", greeting_answer("வணக்கம் demon"))
+        self.assertIn("DEMON online", greeting_answer("Vanakkam demon"))
+        run = self.send("Summarize your role.", mode="chat", options={"persona": "demon"})
+        self.assertEqual(run["status"], "completed")
+        self.assertIn("DEMON", self.bodies[-1]["messages"][0]["content"])

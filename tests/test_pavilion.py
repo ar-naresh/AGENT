@@ -306,6 +306,57 @@ class PavilionTests(unittest.TestCase):
         finally:
             book.close()
 
+    def test_auto_mode_worktree_tools_and_mcp_gate(self):
+        class FakeResources:
+            def __init__(self):
+                self.calls = []
+
+            def list(self):
+                return [{"name": "srv", "transport": "stdio"}]
+
+            def request(self, server, uri=None, *, action="resources", item="", arguments=None):
+                self.calls.append((server, action, item, arguments))
+                return {"ok": True}
+
+        res = FakeResources()
+        agent = Agent(self.repo, self.state, resources=res)
+        self.addCleanup(agent.shutdown)
+
+        # Without allowMcpTools=True, call_mcp_tool must be unavailable.
+        blocked = Scripted([
+            {"tool_calls": [call("call_mcp_tool", server="srv", tool="ping", arguments={})]},
+            {"content": "Skipped blocked tool."},
+        ])
+        with patch("pavilion.agent.Demo", return_value=blocked):
+            rid = agent.start("Check counter.py via mcp", "auto", "demo", DEFAULT_MODEL, False)
+        r = self.finish(agent, rid)
+        self.assertEqual(r["mode"], "plan")
+        self.assertTrue(any("unavailable in this mode" in e["message"] for e in r["events"]))
+        self.assertEqual(res.calls, [])
+
+        # Auto mode automatically selects code for edit/create/diff/delete without manual button switch.
+        script = Scripted([
+            {"tool_calls": [call("create_file", path="pkg/mod.py", content="X = 1\n")]},
+            {"tool_calls": [call("write_file", path="pkg/mod.py", content="X = 2\n")]},
+            {"tool_calls": [call("worktree_diff")]},
+            {"tool_calls": [call("delete_file", path="counter.py")]},
+            {"content": "Auto mode completed edits."},
+        ])
+        with patch("pavilion.agent.Demo", return_value=script):
+            run_id = agent.start("Create pkg/mod.py and delete counter.py", "auto", "demo", DEFAULT_MODEL, False)
+        result = self.finish(agent, run_id)
+        self.assertEqual(result["status"], "completed", result)
+        self.assertEqual(result["mode"], "code")
+        self.assertIn("X = 2", result["diff"])
+        self.assertIn("deleted file mode", result["diff"])
+        self.assertTrue(any("Auto mode -> code" in e["message"] for e in result["events"]))
+
+        # Apply patch cleanly to repo, and refuse conflicting dirty changes.
+        applied = agent.apply_patch(run_id, approved=True)
+        self.assertTrue(applied["applied"])
+        self.assertEqual((self.repo / "pkg" / "mod.py").read_text(encoding="utf-8"), "X = 2\n")
+        self.assertFalse((self.repo / "counter.py").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

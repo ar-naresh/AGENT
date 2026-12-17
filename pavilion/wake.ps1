@@ -100,7 +100,7 @@ try {
     $recognizer.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(750)
     $recognizer.BabbleTimeout = [TimeSpan]::FromSeconds(8)
 
-    $wakeChoices = [System.Speech.Recognition.Choices]::new([string[]]@('Jarvis','Hey Jarvis','Jarvis stop','Jarvis pause'))
+    $wakeChoices = [System.Speech.Recognition.Choices]::new([string[]]@('Demon','Hey Demon','Demon stop','Demon pause','Jarvis','Hey Jarvis','Jarvis stop','Jarvis pause'))
     $wake = [System.Speech.Recognition.GrammarBuilder]::new()
     $wake.Culture = $recognizer.RecognizerInfo.Culture
     $wake.Append($wakeChoices)
@@ -109,7 +109,7 @@ try {
 
     $inlineBuilder = [System.Speech.Recognition.GrammarBuilder]::new()
     $inlineBuilder.Culture = $recognizer.RecognizerInfo.Culture
-    $inlineBuilder.Append([System.Speech.Recognition.Choices]::new([string[]]@('Hey Jarvis','Jarvis')))
+    $inlineBuilder.Append([System.Speech.Recognition.Choices]::new([string[]]@('Hey Demon','Demon','Hey Jarvis','Jarvis')))
     $inlineBuilder.AppendDictation()
     $inlineGrammar = [System.Speech.Recognition.Grammar]::new($inlineBuilder)
     $inlineGrammar.Name = "inline"
@@ -287,7 +287,7 @@ try {
             $text = $res.Text.Trim()
             if ($mode -eq "wake") {
                 if ($gname -eq "wake") {
-                    $minConf = if ($text -ieq "Jarvis") { 0.58 } else { 0.45 }
+                    $minConf = if ($text -imatch '^(?:Jarvis|Demon)$') { 0.58 } else { 0.45 }
                     if ($res.Confidence -lt $minConf) { continue }
                     if ($text -match '(stop|pause)$') {
                         Publish-VoiceEvent "interrupt" ""
@@ -301,7 +301,7 @@ try {
                     $peak = 0
                     $dictateUntil = [DateTime]::UtcNow.AddSeconds(9)
                 } elseif ($gname -eq "inline" -and $res.Confidence -ge 0.42) {
-                    $cmd = ($text -replace '^(?:Hey\s+)?Jarvis[\s,]*', '').Trim()
+                    $cmd = ($text -replace '^(?:Hey\s+)?(?:Demon|Jarvis)[\s,]*', '').Trim()
                     if ($cmd -match '^(stop|pause)$') {
                         Publish-VoiceEvent "interrupt" ""
                     } elseif ($cmd) {

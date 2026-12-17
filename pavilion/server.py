@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 from urllib.parse import parse_qs, urlsplit
 
 from .agent import Agent, CONTEXT_PROFILES, RUN_ID, RunError, SKILLS
@@ -18,7 +19,7 @@ from .voice import LocalWhisperTranscriber, MAX_WAV, MAX_SPEECH_TEXT, PARADEE_VO
 
 WEB = Path(__file__).with_name("web")
 JOB_PATH = re.compile(r"^/api/jobs/([a-f0-9]{32})/cancel$")
-RUN_PATH = re.compile(r"^/api/runs/([a-f0-9]{32})(?:/(stop|patch))?$")
+RUN_PATH = re.compile(r"^/api/runs/([a-f0-9]{32})(?:/(stop|patch|apply))?$")
 MAX_REQUEST = 180_000
 
 
@@ -116,6 +117,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                 has_voice_input = agent.voice is not None or LocalWhisperTranscriber.configured() is not None
                 self._json(200, {
                     **project.info(), "model": DEFAULT_MODEL, "checks": bool(agent.check_command),
+                    "check_command": shlex.join(agent.check_command) if agent.check_command else "",
                     "paradee": paradee_voices, "speech_limit": MAX_SPEECH_TEXT,
                     "skills": sorted(SKILLS), "local": agent.local_port is not None,
                     "profiles": list(CONTEXT_PROFILES), "microphone": has_voice_input, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
@@ -192,6 +194,14 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     agent.stop(match.group(1))
                     self._json(202, {"status": "stopping"})
                     return
+                if match and match.group(2) == "apply":
+                    if self.headers.get_content_type() != "application/json":
+                        raise RunError("Use a JSON request.")
+                    data = json.loads(self._body(MAX_REQUEST))
+                    if not isinstance(data, dict):
+                        raise RunError("Request must be an object.")
+                    self._json(200, projects.apply_patch(project, match.group(1), approved=data.get("approved") is True))
+                    return
                 if path == "/api/voice":
                     voice_input = agent.voice or LocalWhisperTranscriber.configured()
                     if not voice_input or self.headers.get_content_type() not in {"audio/wav", "audio/wave"}:
@@ -209,7 +219,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                         transcribing.release()
                     return
                 if path not in {
-                    "/api/projects/pick", "/api/projects/open",
+                    "/api/projects/pick", "/api/projects/open", "/api/check-command",
                     "/api/runs", "/api/browser", "/api/jobs", "/api/connections", "/api/connections/test", "/api/mini", "/api/connections/models",
                     "/api/connections/remove", "/api/mcp", "/api/mcp/action", "/api/mcp/remove",
                     "/api/listen", "/api/desktop/plan", "/api/desktop/draft", "/api/desktop/stop", "/api/desktop/open", "/api/desktop/bind", "/api/desktop/click", "/api/memory", "/api/speech", "/api/steer",
@@ -368,19 +378,23 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     )
                     self._json(202, {"id": job})
                     return
-                mode = data.get("mode", "chat" if project.kind == "home" else "plan")
+                if path == "/api/check-command":
+                    argv = agent.set_check_command(data.get("command"), approved=data.get("approved") is True)
+                    self._json(200, {"checks": bool(argv), "check_command": shlex.join(argv) if argv else ""})
+                    return
+                mode = data.get("mode", "auto")
                 provider = data.get("provider", "demo")
                 if not isinstance(mode, str) or not isinstance(provider, str):
                     raise RunError("Mode and provider must be text.")
-                if project.kind == "home" and mode != "chat":
-                    raise RunError("Open a folder for project work or switch to Chat.")
+                if project.kind == "home" and mode not in ("chat", "auto"):
+                    raise RunError("Open a folder for project work or switch to Auto / Chat.")
                 run_id = agent.start(
                     data.get("prompt"), mode, provider,
                     data.get("model", DEFAULT_MODEL), data.get("cloudAllowed") is True, data.get("skill", "auto"),
                     data.get("parent"), data.get("profile", "balanced"), connection=data.get("connection", ""), image=data.get("image", ""),
                     use_memory=data.get("useMemory") is True, options=data.get("options"),
                 )
-                self._json(202, {"id": run_id})
+                self._json(202, {"id": run_id, "mode": agent.store.get(run_id)["mode"]})
             except (RunError, ProviderError, ValueError, TimeoutError) as exc:
                 self._json(400, {"error": str(exc)[:350]})
 

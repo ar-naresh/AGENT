@@ -190,6 +190,8 @@ class Project:
 
 class ProjectSession:
     def __init__(self, initial: Agent, kind: str, directory: Path):
+        if kind == "home":
+            initial.has_project = False
         self.initial = Project(initial, None if kind == "home" else initial.repo, kind)
         self.current = self.initial
         self.directory = directory.resolve()
@@ -197,6 +199,76 @@ class ProjectSession:
         self.open_state = ExitStack()
         self.pending = 0
         self.closed = False
+
+    def apply_patch(self, project: Project, run_id: str, *, approved: bool = False) -> dict:
+        if approved is not True:
+            raise RunError("Confirm applying this patch to your local project.")
+        agent = project.agent
+        if project.kind == "home" or not project.path:
+            raise RunError("Open a local project folder before applying a patch.")
+        if project.kind == "git":
+            return agent.apply_patch(run_id, approved=True)
+        # Snapshot folder: apply cleanly in a temporary detached worktree, then sync eligible targets.
+        from .agent import RUN_ID
+        from .workspace import MAX_FILE_BYTES, create_worktree
+        if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
+            raise RunError("Select a valid completed run.")
+        run = agent.store.get(run_id)
+        patch = agent.patch_for(run)
+        if not patch.strip():
+            raise RunError("This run has no patch changes to apply.")
+        root = project.path.resolve()
+        with tempfile.TemporaryDirectory(dir=agent.state, prefix="apply-") as temporary:
+            target = Path(temporary) / "work"
+            wt = create_worktree(agent.repo, target, run["commit_hash"])
+            git_bytes(wt.root, "apply", "--index", "--whitespace=nowarn", "-", payload=patch)
+            wt.include_added_paths()
+            entries = [
+                row.split("\t", 1)
+                for row in git(wt.root, "diff", "--name-status", "HEAD", "--").splitlines()
+                if "\t" in row
+            ]
+            written = []
+            for status_code, rel in entries:
+                code = status_code[:1]
+                if not eligible(rel) or "\\" in rel:
+                    raise RunError(f"Refused unsafe path in patch: {rel}")
+                dest = root
+                for part in rel.split("/"):
+                    dest = dest / part
+                    try:
+                        info = dest.lstat()
+                        attrs = getattr(info, "st_file_attributes", 0)
+                        if stat.S_ISLNK(info.st_mode) or attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
+                            raise RunError(f"Refused linked path in target folder: {rel}")
+                    except FileNotFoundError:
+                        continue
+                if not dest.resolve().is_relative_to(root):
+                    raise RunError(f"Path outside target folder: {rel}")
+                if code == "D":
+                    if dest.exists():
+                        if dest.stat().st_nlink > 1:
+                            raise RunError(f"Refused hard-linked target file: {rel}")
+                        dest.unlink()
+                else:
+                    src = wt.root / rel
+                    data = src.read_bytes()
+                    if len(data) > MAX_FILE_BYTES:
+                        raise RunError(f"Updated file exceeds limit: {rel}")
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    if dest.exists() and dest.stat().st_nlink > 1:
+                        raise RunError(f"Refused hard-linked target file: {rel}")
+                    fd, tmp_file = tempfile.mkstemp(prefix=".pavilion-", dir=dest.parent)
+                    tmp_path = Path(tmp_file)
+                    try:
+                        with os.fdopen(fd, "wb") as stream:
+                            stream.write(data)
+                        os.replace(tmp_path, dest)
+                    finally:
+                        tmp_path.unlink(missing_ok=True)
+                written.append(f"{code} {rel}")
+        agent.store.event(run_id, "status", "Applied worktree patch to snapshot folder.")
+        return {"applied": True, "files": written}
 
     @contextmanager
     def action(self, project):
