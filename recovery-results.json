@@ -1,0 +1,253 @@
+[
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "agy",
+    "task": "meter",
+    "passed": 4,
+    "seconds": 99.01,
+    "status": "returned",
+    "tokens": 30241,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "agy",
+    "task": "scanner",
+    "passed": 4,
+    "seconds": 87.51,
+    "status": "returned",
+    "tokens": 29377,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "agy",
+    "task": "telemetry",
+    "passed": 4,
+    "seconds": 80.54,
+    "status": "returned",
+    "tokens": 34079,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "agy",
+    "task": "tickets",
+    "passed": 4,
+    "seconds": 128.68,
+    "status": "returned",
+    "tokens": 41301,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "codex",
+    "task": "meter",
+    "passed": 4,
+    "seconds": 44.07,
+    "status": "returned",
+    "tokens": 67943,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "codex",
+    "task": "scanner",
+    "passed": 4,
+    "seconds": 21.8,
+    "status": "returned",
+    "tokens": 26080,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "codex",
+    "task": "telemetry",
+    "passed": 4,
+    "seconds": 39.37,
+    "status": "returned",
+    "tokens": 55486,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "codex",
+    "task": "tickets",
+    "passed": 4,
+    "seconds": 24.39,
+    "status": "returned",
+    "tokens": 26131,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "meter",
+    "passed": 1,
+    "seconds": 21.01,
+    "status": "completed",
+    "tokens": 1860,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ]
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "scanner",
+    "passed": 4,
+    "seconds": 95.53,
+    "status": "completed",
+    "tokens": 1979,
+    "complete": false,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning",
+      "Auto \u00b7 z-ai/glm-5.3-flash \u00b7 medium reasoning"
+    ]
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "telemetry",
+    "passed": 4,
+    "seconds": 77.0,
+    "status": "completed",
+    "tokens": 2561,
+    "complete": false,
+    "routes": [
+      "Auto \u00b7 z-ai/glm-5.3-flash \u00b7 medium reasoning",
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ]
+  },
+  {
+    "round": 1,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "tickets",
+    "passed": 4,
+    "seconds": 14.73,
+    "status": "completed",
+    "tokens": 2042,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ]
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "agy",
+    "task": "bands",
+    "passed": 4,
+    "seconds": 67.17,
+    "status": "returned",
+    "tokens": 27712,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "agy",
+    "task": "ledger",
+    "passed": 4,
+    "seconds": 58.26,
+    "status": "returned",
+    "tokens": 25333,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "codex",
+    "task": "bands",
+    "passed": 4,
+    "seconds": 28.37,
+    "status": "returned",
+    "tokens": 22466,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "codex",
+    "task": "ledger",
+    "passed": 4,
+    "seconds": 34.99,
+    "status": "returned",
+    "tokens": 34808,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "bands",
+    "passed": 4,
+    "seconds": 24.31,
+    "status": "completed",
+    "tokens": 2460,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ]
+  },
+  {
+    "round": 2,
+    "retest": false,
+    "agent": "pavilion",
+    "task": "ledger",
+    "passed": 2,
+    "seconds": 127.55,
+    "status": "completed",
+    "tokens": 2734,
+    "complete": false,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning",
+      "Auto \u00b7 z-ai/glm-5.3-flash \u00b7 medium reasoning",
+      "Auto \u00b7 qwen/qwen4-35b-a3b \u00b7 medium reasoning"
+    ]
+  },
+  {
+    "round": 2,
+    "retest": true,
+    "agent": "pavilion",
+    "task": "meter",
+    "passed": 0,
+    "seconds": 125.58,
+    "status": "completed",
+    "tokens": 2551,
+    "complete": false,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning",
+      "Auto \u00b7 z-ai/glm-5.3-flash \u00b7 medium reasoning",
+      "Auto \u00b7 qwen/qwen4-35b-a3b \u00b7 medium reasoning"
+    ]
+  }
+]

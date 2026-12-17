@@ -1,0 +1,8 @@
+{
+  "home_median_ms": 8.067799999935232,
+  "home_p95_ms": 25.003599999763537,
+  "idle_cpu_percent": 0.0,
+  "python_rss_mib": 36.2109375,
+  "wake_selftest_seconds": 6.01740030000019,
+  "wake_sampled_peak_mib": 143.51953125
+}

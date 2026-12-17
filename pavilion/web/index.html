@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="pavilion-token" content="__PAVILION_TOKEN__">
+  <title>PavilionAgent</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/format.js"></script>
+  <script defer src="/app.js"></script>
+  <script defer src="/connect.js"></script>
+  <script defer src="/voice.js"></script>
+  <script defer src="/assistant.js"></script>
+</head>
+<body>
+<main class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Chats and projects">
+    <div class="brand">PavilionAgent<button class="icon" id="search-chats" title="Search chats" aria-label="Search chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"/></svg></button></div>
+    <input id="history-search" hidden placeholder="Search chats" aria-label="Search chats" type="search" autocomplete="off">
+    <nav>
+      <button id="new-run" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8-4 1z"/></svg> New chat</button>
+      <button id="open-folder" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1H7l-3 9H3z M4 19h15l3-9"/></svg> Open folder</button>
+      <button id="review" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9v6 M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M18 15V9a3 3 0 0 0-3-3h-3m3-3-3 3 3 3 M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg> Code review</button>
+      <button id="plugins" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5"/></svg> Models &amp; tools</button>
+      <button id="notes" class="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8 M8 12h4"/></svg> Project notes</button>
+    </nav>
+    <div class="scroll-side">
+      <div id="pins" class="history"></div>
+      <section id="projects"><h2>Projects</h2><div id="recent-projects"></div></section>
+      <section id="recents"><h2>Recent chats</h2><div id="history" class="history"></div></section>
+      <details id="jobs-panel" class="browser-qa">
+        <summary>Scheduled plans</summary>
+        <div class="jobs-form">
+          <label>Delay in minutes<input type="number" id="job-delay" min="1" max="10080" value="15"></label>
+          <button type="button" id="schedule-job" class="quiet">Schedule current request</button>
+          <p id="jobs-status" role="status"></p>
+          <ul id="jobs-list" class="jobs-list"></ul>
+        </div>
+      </details>
+    </div>
+    <button class="nav" id="configure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 18h10m4 0h4 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M3 12h10m4 0h4 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg> Settings</button>
+  </aside>
+  <section class="primary" aria-label="Agent workspace">
+    <header>
+      <button class="icon" id="toggle" aria-label="Toggle sidebar" title="Toggle sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 3v18"/></svg></button>
+      <button id="project-trigger" title="Open folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1H7l-3 9H3z M4 19h15l3-9"/></svg> <span id="repository">Open folder</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <strong id="thread-name" hidden>New chat</strong>
+      <span id="connection" role="status"></span>
+      <button type="button" id="assistant-toggle" aria-expanded="false" title="Voice and screen assistant"><span class="orb"></span> Assistant</button>
+      <button id="pin" class="icon" aria-label="Pin chat" title="Pin chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0-1 8-3 3v1h12v-1l-3-3-1-8 M12 15v6"/></svg></button>
+      <button id="panel" class="icon" aria-label="Chat details" title="Chat details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 18h10m4 0h4 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M3 12h10m4 0h4 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg></button>
+    </header>
+    <div id="conversation">
+      <div id="welcome">
+        <h1>What should we work on?</h1>
+        <p id="intro"></p>
+        <div id="setup"><button id="pick-start" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1H7l-3 9H3z M4 19h15l3-9"/></svg> Open folder</button><button id="model-start" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5"/></svg> Connect model</button></div>
+        <div id="suggestions" hidden><button class="quiet">Explain this project</button><button class="quiet">Review the code</button><button class="quiet">Plan a change</button></div>
+      </div>
+      <article class="result" hidden>
+        <div id="previous"></div>
+        <div class="question" id="question"></div>
+        <div id="run-status" class="status" role="status" hidden></div>
+        <figure id="guide" hidden>
+          <canvas id="guide-frame"></canvas>
+          <figcaption id="guide-label"></figcaption>
+          <button type="button" class="quiet" id="forget-frame">Clear preview</button>
+        </figure>
+        <div id="answer" class="answer"></div>
+        <p id="verification" class="secondary" hidden></p>
+        <details id="details" hidden>
+          <summary>Worktree changes</summary><div id="files"></div>
+          <button class="quiet" id="download-patch">Download patch</button>
+          <p id="worktree"></p><pre id="diff"></pre>
+        </details>
+        <div class="actions" id="run-actions" hidden>
+          <button class="icon" id="copy" title="Copy reply" aria-label="Copy reply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2 M4 16H3V4a1 1 0 0 1 1-1h11v2"/></svg></button>
+          <span id="voice-controls" hidden>
+            <button id="read-answer" class="icon" title="Read aloud" aria-label="Read aloud" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 5q6 7 0 14"/></svg></button>
+            <button id="stop-voice" class="quiet" hidden>Stop voice</button>
+          </span>
+          <button class="icon" id="more" aria-label="More actions" title="More actions" popovertarget="more-actions">•••</button>
+          <button type="button" class="quiet" id="follow-up" hidden>Follow up</button>
+          <span id="playback-status" role="status"></span>
+          <span id="copied" role="status"></span>
+        </div>
+      </article>
+      <details id="browser-qa" class="browser-qa" hidden>
+        <summary>Browser QA</summary><p id="browser-target"></p>
+        <form id="qa-form">
+          <label>Page path<input id="qa-path" value="/" required></label>
+          <label>Viewport<select id="qa-viewport"><option value="1280x800">Desktop 1280 × 800</option><option value="390x844">Mobile 390 × 844</option></select></label>
+          <label class="qa-steps">Browser steps (JSON)<textarea id="qa-steps" rows="3" placeholder='[{"action":"click","role":"button","name":"Open"}]'></textarea></label>
+          <button type="submit" id="qa-start">Inspect page</button>
+          <p role="status" id="qa-status"></p>
+        </form>
+        <img id="qa-image" alt="Browser QA screenshot" hidden>
+      </details>
+    </div>
+    <form id="composer">
+      <section id="assistant-dock" hidden aria-label="Desktop assistant">
+        <div class="orb" aria-hidden="true"></div>
+        <div class="head"><b id="assistant-state">Ready</b>
+          <small id="assistant-hint" role="status">Speak locally or share one window for guidance.</small></div>
+        <button type="button" id="dictate-now">Dictate once</button>
+        <button type="button" id="listen-toggle">Start listening</button>
+        <button type="button" id="see-toggle">Screen</button>
+        <button type="button" id="guide-now" hidden>Use latest frame</button>
+        <button type="button" id="assistant-close" aria-label="Close assistant">×</button>
+        <div class="assistant-options">
+          <select id="persona" aria-label="Personality"><option value="default">Natural</option><option value="copilot">Calm companion</option><option value="brief">Brief</option></select>
+          <label><input type="checkbox" id="handsfree"> Send spoken chats to selected model and read replies</label>
+        </div>
+        <small id="live-changes" hidden></small>
+      </section>
+      <p id="follow-up-status" class="secondary" hidden></p>
+      <p id="screen-attachment" class="secondary" hidden>One screen frame attached.</p>
+      <label for="prompt" class="sr">Request</label>
+      <textarea id="prompt" rows="2" maxlength="12000" required placeholder="Ask anything"></textarea>
+      <div id="toolbar">
+        <button id="customize" type="button" class="icon" aria-label="Tools and options" title="Tools and options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
+        <select id="mode" aria-label="Mode">
+          <option value="chat">Chat</option><option value="plan">Plan</option><option value="code">Code</option>
+        </select>
+        <button id="select-model" type="button"><span id="model-title">Connect model</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <span id="microphone" hidden><button id="dictate" type="button" class="icon" aria-label="Dictate" title="Dictate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4"/></svg></button><button id="cancel-recording" type="button" class="quiet" hidden>Discard</button></span>
+        <button type="submit" id="start" aria-label="Start run" title="Send · Enter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+        <button type="button" id="steer" hidden>Send correction</button>
+        <button type="button" id="stop" class="quiet" hidden disabled>Stop</button>
+      </div>
+      <p id="speech-status" role="status"></p>
+      <label id="consent" class="consent" hidden><input type="checkbox" id="cloud-allowed"><span id="consent-label"></span></label>
+      <p id="notice" role="status"></p>
+    </form>
+  </section>
+  <aside id="inspector" hidden>
+    <div class="result-heading"><h2>Chat details</h2><button class="icon" id="close-panel" aria-label="Close panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="secondary" id="usage"></p>
+    <section><h2>Outputs</h2><div id="outputs"></div></section>
+    <section><h2>Subagents</h2><div id="agents"></div></section>
+    <section><h2>Sources</h2><div id="sources"></div></section>
+    <section><h2>Skills &amp; tools</h2><div id="routes"></div></section>
+    <details id="activity"><summary>Activity</summary><ol id="events"></ol></details>
+    <p id="check-status" class="secondary"></p>
+  </aside>
+</main>
+<div id="more-actions" popover>
+  <button class="nav" id="remember">Save decision</button>
+  <button class="nav" id="export-run">Export run</button>
+  <button class="nav" id="more-activity">View details</button>
+</div>
+<dialog id="folder-dialog" aria-label="Open folder">
+  <form id="folder-form">
+    <div class="result-heading"><h2>Open folder</h2><button class="icon" id="cancel-folder" aria-label="Close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="secondary">Choose a trusted project on this computer. Your original files stay in place.</p>
+    <label for="folder-path">Folder path</label>
+    <div class="actions path"><input id="folder-path" required placeholder="C:\Projects\MyApp" autocomplete="off"><button id="browse" type="button" class="quiet">Browse…</button></div>
+    <p class="secondary" id="folder-info">Git projects use the latest commit. Other folders use a snapshot of eligible text files. Reopen to refresh the snapshot.</p>
+    <p id="folder-error" role="status"></p>
+    <div class="end"><button id="open-project" type="submit">Open project</button></div>
+  </form>
+</dialog>
+<dialog id="options-dialog" aria-label="Tools and options">
+  <div class="result-heading"><h2>Tools and options</h2><button id="options-done" class="quiet">Done</button></div>
+  <p id="mode-help" class="secondary"></p>
+  <div class="settings">
+    <label id="skill-field">Skill<select id="skill"><option value="auto">Auto skills</option><option value="">No skill</option></select></label>
+    <label>Context<select id="profile"><option value="compact" selected>Compact · 64 KB</option><option value="balanced">Balanced</option><option value="wide">Wide</option></select></label>
+  </div>
+  <label class="consent"><input id="use-memory" type="checkbox">Include saved project notes with this message</label>
+  <details id="run-policy">
+            <summary>Run settings · budget and automation</summary>
+            <label class="consent"><input type="checkbox" id="retrieve" checked> Find relevant code before answering</label>
+            <label class="consent"><input type="checkbox" id="advisers"> Read-only review with code excerpts · Auto uses up to one extra request, manual mode uses two in parallel</label>
+            <label class="consent"><input type="checkbox" id="verify" disabled> Require a patch and passing checks with up to two repair prompts</label>
+            <p class="secondary" id="verify-help">Requires Code mode and a check configured at launch.</p>
+            <div class="settings">
+              <label>Max requests<input type="number" min="1" max="30" id="max-calls" value="16" required></label>
+              <label>Output tokens per call<input type="number" min="256" max="4096" id="output-limit" value="4096" required></label>
+              <label>Time limit in seconds<input type="number" min="0" max="7200" id="time-limit" value="0" required></label>
+              <label>Token stop<input type="number" min="0" max="2000000" id="token-stop" value="0" required></label>
+            </div>
+            <p class="secondary">Zero adds no time or token limit. Limits apply between calls. Token stop uses reported totals, can overshoot and stops on missing usage.</p>
+            <label class="consent" hidden><input type="checkbox" id="auto-model"> Auto · MiniMax Flash + Kimi Pro. If unavailable, use listed GLM Flash or Qwen on NVIDIA.</label>
+            <button type="button" hidden id="auto-trial">Benchmark Auto · 2 sample tasks · up to 12 calls</button>
+            <output id="auto-score"></output>
+            <label>Economy model ID on this same provider<input id="economy-model" maxlength="128" autocomplete="off" placeholder="Optional · leave blank for one model"></label>
+            <p class="secondary">Used for advisers and short lookup or summary plans. Confirm price and compatibility with your provider.</p>
+          </details>
+  <div class="actions"><button id="go-screen" class="quiet">Share screen</button><button id="go-mcp" class="quiet">MCP tools</button><button id="go-audio" class="quiet">Voice settings</button></div>
+</dialog>
+<dialog id="preferences" aria-label="Settings">
+  <div class="result-heading"><h2>Settings</h2><button class="quiet" id="close-settings">Done</button></div>
+  <div id="integrations" class="integration-grid">
+        <details id="setup-connection" open>
+          <summary>Model connections</summary>
+          <form id="provider-form" class="connection-form" autocomplete="off">
+            <div class="settings">
+              <label>Provider<select id="preset"></select></label>
+
+              <label>API key<input id="api-key" type="password" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div id="custom-provider" hidden>
+              <label>Endpoint URL<input id="endpoint"></label>
+              <div class="settings">
+                <label>Protocol<select id="protocol"><option value="chat">OpenAI-compatible Chat</option><option value="responses">OpenAI Responses</option><option value="anthropic">Anthropic Messages</option><option value="gemini">Gemini generateContent</option></select></label>
+                <label>Key format<select id="auth"><option value="bearer">Bearer</option><option value="api-key">API key</option><option value="x-api-key">X-API-Key</option><option value="x-goog-api-key">X-Goog-Api-Key</option><option value="none">None</option></select></label>
+              </div>
+            </div>
+            <button type="submit">Connect</button>
+            <div id="catalog" hidden>
+              <label>Search models<input type="search" id="model-search" placeholder="Filter by name"></label>
+              <label id="catalog-title" for="model-list">Choose a model</label>
+              <select id="model-list" size="6"></select>
+              <p class="secondary">Provider catalog. Test your selection to check access.</p>
+            </div>
+            <p id="provider-message" role="status"></p>
+            <div id="connections-list" class="saved-connections"></div>
+          </form>
+          <details id="manual"><summary>Advanced setup</summary>
+  <div class="settings">
+    <label>Provider<select id="provider"><option value="">No model connected</option><option value="nvidia">NVIDIA NIM · environment key</option></select></label>
+    <label id="active-connection-field" hidden>Connection<select id="active-connection"></select></label>
+    <label id="model-settings">Model ID<input id="model" placeholder="Exact model ID" autocomplete="off"></label>
+  </div>
+            <label>Connection name<input id="connection-name" maxlength="70"></label>
+            <label class="consent"><input id="provider-tools" type="checkbox" checked> Enable model tool calls</label>
+          </details>
+        </details>
+        <details>
+          <summary>MCP servers</summary>
+          <form id="mcp-form" class="connection-form" autocomplete="off">
+            <div class="settings">
+              <label>Server name<input id="mcp-name" required maxlength="48"></label>
+              <label>Transport<select id="mcp-transport"><option value="http">Streamable HTTP</option><option value="sse">Legacy SSE</option></select></label>
+              <label>Bearer token<input id="mcp-token" type="password" autocomplete="off"></label>
+            </div>
+            <label>Server URL<input id="mcp-url" required></label>
+            <button type="submit">Add server</button>
+          </form>
+          <form id="mcp-action" class="connection-form">
+            <div class="settings">
+              <label>Server<select id="mcp-select"></select></label>
+              <label>Item<select id="mcp-item"></select></label>
+              <label>Arguments (JSON)<input id="mcp-args" value="{}"></label>
+            </div>
+            <label class="consent" id="mcp-confirm-field" hidden><input type="checkbox" id="mcp-confirm"> Confirm this tool call</label>
+            <button type="button" id="mcp-discover" class="quiet">Discover</button>
+            <button type="submit" id="mcp-run" disabled>Run selected item</button>
+            <button type="button" id="mcp-remove" class="quiet">Remove server</button>
+            <button type="button" id="mcp-insert" class="quiet" disabled>Add result to request</button>
+            <p id="mcp-status" role="status"></p>
+            <pre id="mcp-result" hidden></pre>
+          </form>
+        </details>
+        <details>
+          <summary>Workspace notes</summary>
+          <form id="memory-form" class="connection-form">
+            <label>Preferences and project facts<textarea id="memory-note" maxlength="6000"></textarea></label>
+            <button type="submit">Save notes</button>
+            <p id="memory-status" class="secondary" role="status"></p>
+          </form>
+        </details>
+        <details>
+          <summary>Screen and Windows controls</summary>
+          <div class="panel-group">
+            <div class="actions">
+              <button type="button" id="screen-share" class="quiet">Share a screen or window</button>
+              <button type="button" id="screen-stop" class="quiet" disabled>Stop sharing</button>
+              <button type="button" id="screen-frame" class="quiet" disabled>Attach frame</button>
+              <button type="button" id="screen-clear" class="quiet" disabled>Remove frame</button>
+            </div>
+            <p id="screen-status" class="secondary" role="status"></p>
+            <label class="consent"><input type="checkbox" id="keep-screen"> Keep local screen preview active in the Assistant dock after closing Settings</label>
+            <video id="screen-video" autoplay muted playsinline hidden></video>
+            <form id="desktop-form" class="connection-form" hidden>
+              <div class="actions"><select aria-label="Application" id="desktop-app"><option>Notepad</option><option>Calculator</option><option>Paint</option></select><button type="button" id="desktop-open">Open selected app</button></div>
+              <button type="button" id="desktop-bind" class="quiet">Choose foreground window in 3 seconds</button>
+              <div class="settings">
+                <label>Action<select id="desktop-action"><option value="click">Click</option><option value="move">Move pointer</option><option value="scroll-up">Scroll up</option><option value="scroll-down">Scroll down</option><option value="type">Type text</option><option value="tab">Tab</option><option value="enter">Enter</option><option value="escape">Escape</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label>
+                <label hidden id="desktop-text-field">Text<input id="desktop-text" autocomplete="off" maxlength="256"></label>
+                <label>Window X<input type="number" id="desktop-x" min="0" required></label>
+                <label>Window Y<input type="number" id="desktop-y" min="0" required></label>
+              </div>
+              <label class="consent"><input type="checkbox" id="desktop-confirm" required> Confirm one input action in the chosen window</label>
+              <button type="submit">Apply in 3 seconds</button>
+              <details id="workflow">
+                <summary>Run a desktop workflow</summary>
+                <p>One step per line, up to 12. Use client coordinates. Hold Esc to abort. Steps already sent cannot be undone.</p>
+                <label>Steps<textarea id="workflow-script" rows="5" maxlength="2048" placeholder="wait-color 25 30 #ffffff&#10;click 25 30&#10;type Hello"></textarea></label>
+                <p>Also supports move, scroll-up, scroll-down, tab, enter and arrow names. Color waits expire after four seconds.</p>
+                <label><input id="workflow-ok" type="checkbox"> I reviewed every step for <span id="workflow-target">no window selected</span></label>
+                <button id="workflow-run" type="button" disabled>Run in 3 seconds</button>
+                <button id="workflow-stop" type="button" disabled>Stop workflow</button>
+              </details>
+              <p id="desktop-status" role="status"></p>
+            </form>
+          </div>
+        </details>
+      </div>
+  <details id="audio-settings">
+    <summary>Voice</summary>
+    <p class="secondary">The Assistant listens locally for “Hey Jarvis” on Windows. Say the wake phrase, pause, then speak. Say “Jarvis stop” to interrupt. Listening ends after two hours or if the tab stops checking in.</p>
+    <label>Playback voice<select id="voice"></select></label>
+    <label id="interrupt-label" class="consent" hidden><input id="interrupt-voice" type="checkbox">Use mic to interrupt playback</label>
+    <label>Speech language<select id="speech-language"><option value="auto">Auto detect</option><option value="en">English</option><option value="ta">Tamil</option></select></label>
+    <button type="button" class="quiet" id="discover-speech" hidden>Check installed dictation languages</button>
+  </details>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agy",
+    "task": "leases",
+    "passed": 4,
+    "seconds": 144.0,
+    "status": "returned",
+    "tokens": 62771,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "agy",
+    "task": "ledger",
+    "passed": 4,
+    "seconds": 87.09,
+    "status": "returned",
+    "tokens": 31953,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "codex",
+    "task": "leases",
+    "passed": 4,
+    "seconds": 43.54,
+    "status": "returned",
+    "tokens": 65673,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "codex",
+    "task": "ledger",
+    "passed": 4,
+    "seconds": 36.65,
+    "status": "returned",
+    "tokens": 35448,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "pavilion",
+    "task": "leases",
+    "passed": 4,
+    "seconds": 9.97,
+    "status": "completed",
+    "tokens": 1837,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ]
+  },
+  {
+    "agent": "pavilion",
+    "task": "ledger",
+    "passed": 4,
+    "seconds": 18.02,
+    "status": "completed",
+    "tokens": 2009,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ]
+  }
+]

@@ -1,0 +1,69 @@
+[
+  {
+    "agent": "agy",
+    "task": "routes",
+    "passed": 4,
+    "seconds": 106.7,
+    "status": "returned",
+    "tokens": 36562,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "agy",
+    "task": "streaks",
+    "passed": 4,
+    "seconds": 75.14,
+    "status": "returned",
+    "tokens": 21365,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "codex",
+    "task": "routes",
+    "passed": 4,
+    "seconds": 31.2,
+    "status": "returned",
+    "tokens": 26586,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "codex",
+    "task": "streaks",
+    "passed": 4,
+    "seconds": 25.1,
+    "status": "returned",
+    "tokens": 21018,
+    "complete": true,
+    "routes": []
+  },
+  {
+    "agent": "pavilion",
+    "task": "routes",
+    "passed": 0,
+    "seconds": 13.0,
+    "status": "completed",
+    "tokens": 2747,
+    "complete": true,
+    "routes": [
+      "Auto \u00b7 qwen/qwen4-35b-a3b \u00b7 provider default reasoning"
+    ]
+  },
+  {
+    "agent": "pavilion",
+    "task": "streaks",
+    "passed": 4,
+    "seconds": 114.67,
+    "status": "completed",
+    "tokens": 2053,
+    "complete": false,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning",
+      "Auto \u00b7 z-ai/glm-5.3-flash \u00b7 provider default reasoning",
+      "Auto \u00b7 qwen/qwen4-35b-a3b \u00b7 provider default reasoning"
+    ]
+  }
+]

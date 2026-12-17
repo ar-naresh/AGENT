@@ -1,0 +1,521 @@
+[
+  {
+    "agent": "Codex",
+    "task": "freight",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 32650,
+      "cached_input_tokens": 30520,
+      "output_tokens": 844,
+      "reasoning_output_tokens": 420
+    },
+    "tools": 2,
+    "status": "returned",
+    "seconds": 27.81,
+    "scoped": true
+  },
+  {
+    "agent": "Codex",
+    "task": "shifts",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 79888,
+      "cached_input_tokens": 67062,
+      "output_tokens": 2403,
+      "reasoning_output_tokens": 1095
+    },
+    "tools": 12,
+    "status": "returned",
+    "seconds": 61.53,
+    "scoped": true
+  },
+  {
+    "agent": "Codex",
+    "task": "release",
+    "passed": false,
+    "checks": "1/2",
+    "usage": {
+      "input_tokens": 142433,
+      "cached_input_tokens": 125651,
+      "output_tokens": 1208,
+      "reasoning_output_tokens": 498
+    },
+    "tools": 8,
+    "status": "returned",
+    "seconds": 51.91,
+    "scoped": true
+  },
+  {
+    "agent": "Codex",
+    "task": "returns",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 21565,
+      "cached_input_tokens": 19624,
+      "output_tokens": 707,
+      "reasoning_output_tokens": 379
+    },
+    "tools": 1,
+    "status": "returned",
+    "seconds": 21.19,
+    "scoped": true
+  },
+  {
+    "agent": "Antigravity",
+    "task": "freight",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 26602,
+      "output_tokens": 7067,
+      "thinking_tokens": 5694,
+      "cache_read_tokens": 57716,
+      "total_tokens": 33669
+    },
+    "tools": null,
+    "status": "returned",
+    "seconds": 85.11,
+    "scoped": true
+  },
+  {
+    "agent": "Antigravity",
+    "task": "shifts",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 31440,
+      "output_tokens": 15714,
+      "thinking_tokens": 12245,
+      "cache_read_tokens": 84036,
+      "total_tokens": 47154
+    },
+    "tools": null,
+    "status": "returned",
+    "seconds": 116.49,
+    "scoped": true
+  },
+  {
+    "agent": "Antigravity",
+    "task": "release",
+    "passed": true,
+    "checks": "2/2",
+    "usage": {
+      "input_tokens": 19355,
+      "output_tokens": 3932,
+      "thinking_tokens": 3426,
+      "cache_read_tokens": 30019,
+      "total_tokens": 23287
+    },
+    "tools": null,
+    "status": "returned",
+    "seconds": 46.01,
+    "scoped": true
+  },
+  {
+    "agent": "Antigravity",
+    "task": "returns",
+    "passed": true,
+    "checks": "6/6",
+    "usage": {
+      "input_tokens": 31645,
+      "output_tokens": 9139,
+      "thinking_tokens": 7138,
+      "cache_read_tokens": 78091,
+      "total_tokens": 40784
+    },
+    "tools": null,
+    "status": "returned",
+    "seconds": 87.52,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion baseline",
+    "task": "freight",
+    "passed": false,
+    "checks": "Invalid output",
+    "status": "failed",
+    "usage": {
+      "calls": 4,
+      "reported": 2,
+      "input": 3637,
+      "output": 1026,
+      "seconds": 114.63
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 high reasoning",
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 114.71,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion baseline",
+    "task": "shifts",
+    "passed": false,
+    "checks": "1/6",
+    "status": "failed",
+    "usage": {
+      "calls": 3,
+      "reported": 2,
+      "input": 3214,
+      "output": 229,
+      "seconds": 13.02
+    },
+    "tools": 4,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 13.12,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion baseline",
+    "task": "release",
+    "passed": false,
+    "checks": "0/2",
+    "status": "failed",
+    "usage": {
+      "calls": 3,
+      "reported": 2,
+      "input": 2769,
+      "output": 211,
+      "seconds": 8.98
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 9.14,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion revision",
+    "task": "freight",
+    "passed": false,
+    "checks": "1/6",
+    "status": "failed",
+    "usage": {
+      "calls": 1,
+      "reported": 0,
+      "input": 0,
+      "output": 0,
+      "seconds": 1.04
+    },
+    "tools": 0,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 1.11,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion revision",
+    "task": "shifts",
+    "passed": true,
+    "checks": "6/6",
+    "status": "completed",
+    "usage": {
+      "calls": 2,
+      "reported": 1,
+      "input": 1176,
+      "output": 1295,
+      "seconds": 109.63
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 109.68,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion revision",
+    "task": "release",
+    "passed": false,
+    "checks": "1/2",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1517,
+      "output": 766,
+      "seconds": 26.67
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 26.72,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion revision",
+    "task": "returns",
+    "passed": true,
+    "checks": "6/6",
+    "status": "completed",
+    "usage": {
+      "calls": 2,
+      "reported": 1,
+      "input": 1076,
+      "output": 971,
+      "seconds": 110.21
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 110.26,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 3",
+    "task": "freight",
+    "passed": false,
+    "checks": "Invalid output",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1421,
+      "output": 689,
+      "seconds": 24.66
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ],
+    "seconds": 24.74,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 3",
+    "task": "shifts",
+    "passed": false,
+    "checks": "1/6",
+    "status": "failed",
+    "usage": {
+      "calls": 2,
+      "reported": 0,
+      "input": 0,
+      "output": 0,
+      "seconds": 121.02
+    },
+    "tools": 0,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 121.1,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 3",
+    "task": "release",
+    "passed": true,
+    "checks": "2/2",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1556,
+      "output": 587,
+      "seconds": 22.06
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 22.12,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 3",
+    "task": "returns",
+    "passed": false,
+    "checks": "0/6",
+    "status": "failed",
+    "usage": {
+      "calls": 2,
+      "reported": 0,
+      "input": 0,
+      "output": 0,
+      "seconds": 123.61
+    },
+    "tools": 0,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 123.85,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 4",
+    "task": "freight",
+    "passed": false,
+    "checks": "Invalid output",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1421,
+      "output": 646,
+      "seconds": 59.77
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ],
+    "seconds": 59.92,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 4",
+    "task": "shifts",
+    "passed": false,
+    "checks": "1/6",
+    "status": "failed",
+    "usage": {
+      "calls": 2,
+      "reported": 0,
+      "input": 0,
+      "output": 0,
+      "seconds": 123.67
+    },
+    "tools": 0,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 123.77,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 4",
+    "task": "release",
+    "passed": false,
+    "checks": "1/2",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1556,
+      "output": 792,
+      "seconds": 30.0
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 30.21,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion round 4",
+    "task": "returns",
+    "passed": true,
+    "checks": "6/6",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1408,
+      "output": 593,
+      "seconds": 17.69
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ],
+    "seconds": 17.75,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion final",
+    "task": "freight",
+    "passed": true,
+    "checks": "6/6",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1421,
+      "output": 617,
+      "seconds": 17.76
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ],
+    "seconds": 17.86,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion final",
+    "task": "shifts",
+    "passed": false,
+    "checks": "1/6",
+    "status": "failed",
+    "usage": {
+      "calls": 3,
+      "reported": 1,
+      "input": 1509,
+      "output": 107,
+      "seconds": 95.17
+    },
+    "tools": 1,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning"
+    ],
+    "seconds": 95.25,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion final",
+    "task": "release",
+    "passed": true,
+    "checks": "2/2",
+    "status": "completed",
+    "usage": {
+      "calls": 1,
+      "reported": 1,
+      "input": 1556,
+      "output": 587,
+      "seconds": 17.64
+    },
+    "tools": 2,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 medium reasoning"
+    ],
+    "seconds": 17.71,
+    "scoped": true
+  },
+  {
+    "agent": "Pavilion final",
+    "task": "returns",
+    "passed": false,
+    "checks": "0/6",
+    "status": "failed",
+    "usage": {
+      "calls": 2,
+      "reported": 0,
+      "input": 0,
+      "output": 0,
+      "seconds": 76.06
+    },
+    "tools": 0,
+    "routes": [
+      "Auto \u00b7 minimaxai/minimax-m3.1-flash \u00b7 low reasoning",
+      "Auto \u00b7 moonshotai/kimi-k3.1-pro \u00b7 medium reasoning"
+    ],
+    "seconds": 76.12,
+    "scoped": true
+  }
+]

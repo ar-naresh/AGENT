@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pavilion-agent"
+version = "1.1.1"
+description = "A local coding workspace with reviewable agent runs"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+browser = ["playwright>=1.48,<2"]
+desktop = ["pywebview>=5,<7"]
+mcp = ["mcp>=1.15,<2"]
+excel = ["openpyxl>=3.1,<4"]
+
+[project.scripts]
+pavilion = "pavilion.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pavilion*"]
+
+[tool.setuptools.package-data]
+pavilion = ["wake.ps1", "notices/*", "web/*", "skills/*/SKILL.md"]

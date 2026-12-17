@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+.pavilion/
+.env
+*.log
+.env.*
+*.pem
+*.key
+state/
+worktrees/
