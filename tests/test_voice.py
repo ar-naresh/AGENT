@@ -1,5 +1,5 @@
 """Bounded, opt-in speech worker contracts. These never load trained weights."""
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 import wave
 
+from pavilion.listener import Listener
 from pavilion.voice import ParadeeOutput, Transcriber
 
 
@@ -64,3 +65,51 @@ class VoiceTests(unittest.TestCase):
             self.assertFalse(Path(command[command.index("-f") + 1]).exists())
             with self.assertRaisesRegex(ValueError, "synthesis timed out"):
                 ParadeeOutput(Path.cwd()).synthesize("hi", "af_heart")
+
+    def test_listener_drains_events_on_exit_and_validates_diagnose(self):
+        listener = Listener()
+        with self.assertRaisesRegex(ValueError, "Confirm"):
+            listener.action({"cmd": "diagnose", "approved": False})
+        with self.assertRaisesRegex(ValueError, "language"):
+            listener.diagnose("en;rm -rf")
+
+        class ExitedWorker:
+            def __init__(self, code=0, lines=None, err=None):
+                self._code = code
+                self.stdout = StringIO("".join(lines or []))
+                self.stderr = StringIO("".join(err or []))
+
+            def poll(self):
+                return self._code
+
+            def kill(self):
+                pass
+
+            def wait(self, timeout=None):
+                return self._code
+
+        with patch("pavilion.listener.os.name", "nt"), patch("pavilion.listener.subprocess.Popen") as popen:
+            popen.return_value = ExitedWorker(
+                0, [json.dumps({"kind": "transcript", "text": "Open calculator"}) + "\n"]
+            )
+            owner = listener.action({"cmd": "start", "approved": True, "dictate": True})["owner"]
+            events = listener.action({"cmd": "poll", "owner": owner})["events"]
+            self.assertEqual(events, [{"kind": "transcript", "text": "Open calculator"}])
+            listener.action({"cmd": "stop", "owner": owner})
+
+        with patch("pavilion.listener.os.name", "nt"), patch("pavilion.listener.subprocess.Popen") as popen:
+            popen.return_value = ExitedWorker(1, [], ["Access denied to audio device\n"])
+            owner = listener.action({"cmd": "start", "approved": True})["owner"]
+            with self.assertRaisesRegex(ValueError, "Access denied to audio device"):
+                listener.action({"cmd": "poll", "owner": owner})
+            listener.close()
+
+        with patch("pavilion.listener.os.name", "nt"), patch("pavilion.listener.subprocess.run") as run_mock:
+            run_mock.return_value = subprocess.CompletedProcess(
+                ["powershell"], 0,
+                stdout=json.dumps({"kind": "diagnostic", "ok": True, "code": "ok", "text": "Ready"}) + "\n",
+                stderr="",
+            )
+            diag = listener.action({"cmd": "diagnose", "approved": True, "language": "en-US"})
+            self.assertTrue(diag["ok"])
+            self.assertIn("-Language", run_mock.call_args.args[0])

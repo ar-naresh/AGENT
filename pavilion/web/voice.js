@@ -34,8 +34,44 @@
     byId("interrupt-label").hidden = !hasCapture;
   }
 
+  async function diagnoseVoice() {
+    const btn = byId("diagnose-voice");
+    const out = byId("voice-diagnostic");
+    if (!btn || !out) return;
+    btn.disabled = true;
+    out.textContent = "Checking local microphone and speech engines (no audio is saved or sent)…";
+    const parts = [];
+    try {
+      if (navigator.mediaDevices?.enumerateDevices) {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devs.filter(d => d.kind === "audioinput");
+        parts.push(`Browser audio inputs: ${inputs.length}`);
+      }
+      if (voiceInfo?.windowsVoice) {
+        const lang = language?.value || "";
+        const res = await api("/api/listen", { cmd: "diagnose", approved: true, language: lang });
+        const langs = (res.recognizers || []).map(r => r.culture).join(", ");
+        if (res.text) parts.push(res.text);
+        if (langs) parts.push(`Windows recognizers: ${langs}`);
+        if (res.devices?.length) parts.push(`Capture devices: ${res.devices.join(", ")}`);
+      } else {
+        parts.push(whisper ? "Local Whisper dictation configured." : "Check Windows or browser on-device speech settings.");
+      }
+      out.textContent = parts.join(" · ");
+    } catch (error) {
+      out.textContent = error.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function configure(event) {
     voices();
+    const diagBtn = byId("diagnose-voice");
+    if (diagBtn) {
+      diagBtn.hidden = !(voiceInfo?.windowsVoice || hasCapture);
+      diagBtn.onclick = diagnoseVoice;
+    }
     whisper = Boolean(voiceInfo.whisper && hasCapture);
     if (!whisper) {
       // Only offer language packs which are already installed. Never use a

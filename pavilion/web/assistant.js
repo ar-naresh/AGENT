@@ -58,7 +58,9 @@
   document.addEventListener("keydown", e=>{ if(e.key==="Escape" && owner) void stop(); });
   window.addEventListener("pagehide",()=>{void stop();});
   function handle(event) {
-    if (event.kind==="ready" || event.kind==="miss") state("Listening","Say “Hey Jarvis”, pause, then speak. “Jarvis stop” interrupts.");
+    if (event.kind==="ready") state("Listening","Say “Hey Jarvis”, pause, then speak. “Jarvis stop” interrupts.");
+    if (event.kind==="miss") state("Listening",event.text || "No clear words heard. Say “Hey Jarvis”, pause, then speak.");
+    if (event.kind==="error") { void stop(event.text || "Windows voice unavailable."); return; }
     if (event.kind==="wake" || event.kind==="interrupt") {
       el("stop-voice").click();
       if(event.kind==="interrupt") {
@@ -113,10 +115,11 @@
       for(const event of reply.events) {
         if(epoch!==generation) return;
         if(once && event.kind==="dictating") state("Speak now","Dictating locally for one turn.");
-        if(once && ["miss","transcript"].includes(event.kind)){
+        if(once && ["miss","transcript","error"].includes(event.kind)){
           hands.checked=false;
+          if(event.kind==="error") { await stop(event.text || "Windows voice unavailable."); return; }
           handle(event);
-          await stop(event.kind==="miss"?"No clear words. Check the default microphone.":"Check your draft. Microphone off.");
+          await stop(event.kind==="miss"?(event.text || "No clear words. Check the default microphone."):"Check your draft. Microphone off.");
           return;
         }
         if(!once) handle(event);
