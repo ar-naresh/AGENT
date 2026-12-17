@@ -37,6 +37,12 @@ $env:PAVILION_PARADEE = Join-Path $HOME ".pavilion\voices\paradee-1.3"
 
 Keep the same PowerShell session for launch or set the variable again. The server checks for the two files at startup. If both exist, choose a **Paradee** voice under a completed result. The Python package must be available in the same environment as the app. The isolated worker uses local paths, disables Hugging Face Hub network access and checks for the English dictionary before use. It reads up to the first 400 characters, limits output to 60 seconds and exits after each preview. Worker startup adds latency. The preview timeout is 25 seconds. System voices can read up to 4,000 characters. Playback stops after four minutes.
 
+## Diagnostics and Windows speech setup
+
+- In **Settings → Voice**, use **Test microphone & speech** to run an explicit, one-shot local diagnostic (no audio is recorded, saved, or transmitted). On Windows, it lists capture devices (`waveIn`), installed `System.Speech` recognizers and cultures, checks that the default microphone can be opened, and measures a brief 2.5-second live peak input level (`0–100`).
+- If Windows has no matching recognizer for the requested language (for example, Tamil `ta` when only `en-US` is installed), PavilionAgent reports the exact installed recognizers instead of failing silently.
+- If **Start listening** or **Dictate once** misses speech, the UI reports whether the microphone received no signal (`peak 0`), very low signal (`peak < 6`, e.g., muted mic or distant speaker loopback), or unclear speech.
+
 ## Verification
 
 ```powershell

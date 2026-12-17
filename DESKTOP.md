@@ -4,10 +4,10 @@ Run Launch-Pavilion-Assistant.cmd with Python 3.11+ and Git. The normal launcher
 
 ## Using the dock
 
-1. Open Assistant and select a personality. Start listening requires the Windows speech recognizer, English speech support, a microphone and permission to run the bundled PowerShell script. Say “Hey Jarvis”, pause, then speak. “Jarvis stop” interrupts playback. Escape ends listening.
+1. Open Assistant and select a personality. Start listening requires the Windows speech recognizer, an installed Windows speech pack (matching your language or falling back to an installed English recognizer), a microphone, and permission to run the bundled PowerShell script. Use **Settings → Voice → Test microphone & speech** for an explicit diagnostic of capture devices, installed recognizers, and input signal levels. Say “Hey Jarvis”, pause, then speak. “Jarvis stop” interrupts playback. Escape ends listening.
 2. Review transcripts by default. Optional hands-free mode sends eligible foreground chat turns to the selected provider. Sent conversations can be retained in normal run history. Avoid sensitive speech. Recognition has a 25-second client lease and a two-hour session limit. A suspended tab may lose the lease.
-3. Select a window to share. Keep the preview enabled to see local change notices. While visible, the browser hashes a 64 by 36 sample every 1.2 seconds. Attach and review a frame explicitly for a vision-capable model. A response may mark a location on the image. Coordinates are suggestions, never executable actions.
-4. For input, bind a foreground window and review each action. Return focus during the countdown. A changed title, process, foreground window or obscured click target can stop the action. Supported launch targets are Notepad, Calculator and Paint. Some applications ignore posted keyboard messages. No elevation, unrestricted shell, unattended UI loop or login service is installed.
+3. Select a window to share. Keep the preview enabled to see local change notices. While visible, the browser hashes a 64 by 36 sample every 1.2 seconds. Attach and review a frame explicitly for a vision-capable model. A response may mark a location (`mark_frame` / `[[point:X,Y]]`) or propose a draft desktop workflow (`draft_desktop_workflow` / `[[workflow:...]]`). Drafted workflows only populate the editor for review with approval cleared—never auto-executed.
+4. For input, bind a visible, unminimized foreground window and review each action. Return focus during the countdown. A changed title, class, client size (for coordinate steps), process, minimized state, foreground window or obscured click target stops the action. Supported launch targets are Notepad, Calculator and Paint. Some applications ignore posted keyboard messages. No elevation, unrestricted shell, unattended UI loop or login service is installed.
 
 ## Reuse and licensing
 
@@ -32,8 +32,11 @@ Example for a disposable blank editor with a white pixel at client location 250,
     wait-color 250 25 #ffffff
     click 20 20
     type Pavilion 42
+    wait-change
+    pause 200
+    verify-change
 
-The local runner uses no model calls. Color checks wait up to four seconds each. A workflow has up to 12 steps and a 30-second deadline. Hold Escape or use Stop workflow to interrupt between actions. Already sent input remains. This is a bounded workflow executor. It cannot infer an arbitrary workflow from an unfamiliar screen or verify that an application accepted posted keyboard messages. Check the result before retrying.
+The local runner uses no model calls. Color and screen-change checks (`wait-color X Y #RRGGBB`, `wait-change [X Y W H]`) wait up to four seconds each using in-memory client pixel hashing (no screenshots saved). `pause MS` waits 50–2000 ms cooperatively. `verify-change` checks that the bound window visually changed relative to the pre-workflow baseline. A workflow has up to 12 steps and a 30-second deadline. Hold Escape or use Stop workflow to interrupt between actions. Already sent input remains; if a workflow stops mid-way, **Load remaining steps** stages only the unexecuted tail for fresh review. This is a bounded workflow executor. It cannot infer an arbitrary workflow from an unfamiliar screen or verify that an application accepted posted keyboard messages. Check the result before retrying.
 
 The native smoke test observed a pixel in an actual Win32 window, clicked and typed, checked the resulting text, then verified stale-title rejection. The workflow took 3.46 seconds including its countdown. The test skips the initial binding delay. The browser test uses simulated devices and desktop calls. Windows recognized a generated wave file. Physical speaker-to-microphone recognition failed on this machine even though input levels registered. Run python acoustic_test.py for an opt-in one-shot microphone test. It plays a phrase at system volume, without saving audio.
 
