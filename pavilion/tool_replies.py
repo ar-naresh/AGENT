@@ -67,9 +67,15 @@ def text_tool_calls(content: object, limit: int) -> list[dict]:
             if not set(entry) <= {"function", "id", "type"}:
                 raise TextToolError("The tool envelope contained extra fields.")
             entry = entry["function"]
-        if not isinstance(entry, dict) or set(entry) != {"name", "arguments"}:
+        if not isinstance(entry, dict):
+            raise TextToolError("Each tool call needs only a name and arguments.")
+        if set(entry) == {"name"} and explicit:
+            entry = {"name": entry["name"], "arguments": {}}
+        if set(entry) != {"name", "arguments"}:
             raise TextToolError("Each tool call needs only a name and arguments.")
         name, arguments = entry["name"], entry["arguments"]
+        if arguments is None:
+            arguments = {}
         if not isinstance(name, str) or not isinstance(arguments, (str, dict)):
             raise TextToolError("Use a tool name and an arguments object.")
         calls.append({

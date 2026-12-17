@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 from email.utils import parsedate_to_datetime
-from http.client import IncompleteRead
+from http.client import HTTPException, IncompleteRead
 import math
 import time
 from urllib.error import HTTPError, URLError
@@ -85,7 +85,7 @@ class CompatibleModel:
             if exc.code == 429:
                 raise RateLimit(self.label, (exc.headers or {}).get("Retry-After")) from None
             raise ProviderError(f"{self.label} returned HTTP {exc.code}.") from None
-        except (OSError, IncompleteRead) as exc:
+        except (OSError, IncompleteRead, HTTPException) as exc:
             if isinstance(getattr(exc, "reason", exc), TimeoutError):
                 raise ProviderTimeout(f"{self.label} response timed out after {self.timeout:g}s. Review saved progress and retry.") from None
             raise ProviderError(f"Could not reach {self.label}.") from None
@@ -95,10 +95,23 @@ class CompatibleModel:
             payload = json.loads(raw)
             if not isinstance(payload, dict):
                 raise ValueError
+            if isinstance(payload.get("error"), (dict, str)) and not any(
+                k in payload for k in ("choices", "content", "candidates", "output")
+            ):
+                err = payload["error"]
+                code = err.get("code") or err.get("status") if isinstance(err, dict) else None
+                if code == 429 or str(code) == "RESOURCE_EXHAUSTED":
+                    raise RateLimit(self.label)
+                if code in (404, 408, 500, 502, 503, 504) or str(code) in ("UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED"):
+                    raise ProviderError(f"{self.label} returned HTTP {code if isinstance(code, int) else 503}.")
+                msg = err.get("message", "") if isinstance(err, dict) else str(err)
+                raise ProviderError(f"{self.label} error: {str(msg)[:150] or 'upstream error.'}")
             self.last_usage = usage(payload)
             message = self.parse_payload(payload)
             if not isinstance(message, dict):
                 raise ValueError
+        except ProviderError:
+            raise
         except (KeyError, IndexError, TypeError, ValueError):
             raise ProviderError(f"{self.label} returned an invalid completion.") from None
         return message

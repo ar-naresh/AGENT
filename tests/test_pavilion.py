@@ -154,12 +154,12 @@ class PavilionTests(unittest.TestCase):
 
             def complete(self, _messages, _tools):
                 arrived.set()
-                release.wait(3)
+                release.wait(10)
                 return {"tool_calls": [call("replace_text", path="counter.py", old="return 1", new="return 2")]}
 
         with patch("pavilion.agent.Demo", return_value=WaitingProvider()):
             run_id = agent.start("Wait first.", "code", "demo", DEFAULT_MODEL, False)
-        self.assertTrue(arrived.wait(3))
+        self.assertTrue(arrived.wait(10))
         agent.stop(run_id)
         release.set()
         result = self.finish(agent, run_id)

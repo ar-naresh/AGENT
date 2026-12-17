@@ -311,19 +311,26 @@ class ConnectedModel(CompatibleModel):
             items = payload["content"]
             if payload.get("stop_reason") == "max_tokens":
                 raise ProviderError("Model reached its output budget.")
-            return {"content": "\n".join(item["text"] for item in items if item["type"] == "text"), "tool_calls": [
-                _call(item["id"], item["name"], item["input"]) for item in items if item["type"] == "tool_use"
+            if not isinstance(items, list) or not items:
+                raise ProviderError(f"{self.label} returned an invalid completion.")
+            return {"content": "\n".join(item["text"] for item in items if item.get("type") == "text"), "tool_calls": [
+                _call(item["id"], item["name"], item["input"]) for item in items if item.get("type") == "tool_use"
             ]}
         if protocol == "gemini":
             candidate = payload["candidates"][0]
-            items = candidate["content"]["parts"]
-            if candidate.get("finishReason") == "MAX_TOKENS":
+            reason = candidate.get("finishReason")
+            if reason == "MAX_TOKENS":
                 raise ProviderError("Model reached its output budget.")
+            if reason in {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"}:
+                raise ProviderError("Provider declined this completion.")
+            items = candidate["content"]["parts"]
             return {"content": "\n".join(item["text"] for item in items if "text" in item and not item.get("thought")),
                     "tool_calls": [_call(call.get("id") or uuid.uuid4().hex, call["name"], call.get("args", {}))
                                    for item in items if (call := item.get("functionCall"))], "wire": items}
         if payload.get("status") == "incomplete":
             raise ProviderError("OpenAI returned an incomplete response.")
+        if payload.get("status") == "failed":
+            raise ProviderError(f"{self.label} returned HTTP 503.")
         items = payload["output"]
         return {
             "content": "\n".join(part["text"] for item in items if item["type"] == "message"

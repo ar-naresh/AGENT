@@ -19,6 +19,8 @@ class TextToolRecoveryTests(TestCase):
         self.assertEqual(text_tool_calls('{"status":"completed","checks":[]}', 6), [])
         self.assertEqual(text_tool_calls('Example:\n```json\n{"name":"list_files","arguments":{}}\n```', 6), [])
         self.assertEqual(len(text_tool_calls('<tool_call>{"name":"list_files","arguments":{}}</tool_call>', 6)), 1)
+        self.assertEqual(len(text_tool_calls('<tool_call>{"name":"list_files"}</tool_call>', 6)), 1)
+        self.assertEqual(text_tool_calls('{"name":"list_files","arguments":null}', 6)[0]["function"]["arguments"], "{}")
         with self.assertRaises(TextToolError):
             text_tool_calls("functions.create_file:", 6)
 

@@ -14,11 +14,22 @@ RESERVES = ("z-ai/glm-5.3-flash", "qwen/qwen4-35b-a3b")
 
 
 def local_review(task):
-    if re.search(r"\b(path|paths|segments?|delimiter|prefix|split)\b", task, re.I):
-        return "Trace leading, trailing and repeated delimiters separately. Check the first split field before rejecting empty fields."
-    if re.search(r"\b(sort|rank|latest|earliest|order)\b", task, re.I):
-        return "Trace two distinct records with equal keys and verify tie order and input preservation."
-    return "Trace a minimal valid input and one adjacent invalid input through every changed function."
+    checks = []
+    if re.search(r"\b(path|paths|segments?|delimiter|prefix|split|escape|backslash|csv|quote)\b", task, re.I):
+        checks.append("Trace leading, trailing, escaped and repeated delimiters separately. Check the first split field before rejecting empty fields.")
+    if re.search(r"\b(interval|intervals|range|ranges|span|spans|overlap|touching|clip|slot|band)\b", task, re.I):
+        checks.append("Verify empty/reversed inputs (end<=start), touching vs overlapping merges, and clamping to bounds.")
+    if re.search(r"\b(topological|dependenc\w*|alias\w*|graph|ready|prereq\w*)\b", task, re.I):
+        checks.append("Resolve aliases before graph traversal, restrict to reachable nodes, and re-select the minimum ready node after each step.")
+    if re.search(r"\b(wrap|modulo|negative|balance|credit|units?|scale|decode)\b", task, re.I):
+        checks.append("Trace zero, negative, wraparound and unordered timestamps without mutating input arrays.")
+    if re.search(r"\b(sort|rank|latest|earliest|order|tie|ties)\b", task, re.I):
+        checks.append("Trace two distinct records with equal keys and verify tie order and input preservation.")
+    if re.search(r"\.js\b|\.ts\b|__proto__|plain js", task, re.I):
+        checks.append("Use Map or Object.create(null) instead of plain objects for arbitrary string keys such as __proto__.")
+    if not checks:
+        checks.append("Trace a minimal valid input and one adjacent invalid input through every changed function.")
+    return " ".join(checks[:3])
 
 
 def rejects_leading_separator(code):

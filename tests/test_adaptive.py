@@ -1,6 +1,6 @@
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from pavilion.adaptive import AdaptiveModel, MINI, KIMI, initial
 from pavilion.agent import Agent
 from pavilion.budget import Ledger, Options
@@ -273,3 +273,37 @@ class Routing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Unfinished"):
             review_final_edit("Implement it",args)
         review_final_edit("Create a scaffold",args)
+
+    def test_local_review_checklists_and_adviser_fallback(self):
+        from pavilion.adaptive import local_review
+        self.assertIn("touching", local_review("merge overlapping intervals"))
+        self.assertIn("aliases", local_review("topological graph order"))
+        self.assertIn("__proto__", local_review("plain js dictionary keys"))
+
+        ledger = Ledger(Options.parse(dict(autoModel=True, calls=5, advisers=True)))
+        self.model.complete = Mock(side_effect=[ProviderError("returned HTTP 503."), {"content": "Check bounds."}])
+        res = Agent._infer(Mock(), self.model, [], [], "run", float("inf"), ledger, adviser=True)
+        self.assertEqual(res["content"], "Check bounds.")
+        self.assertEqual(self.model.complete.call_count, 2)
+
+    def test_http_200_error_payload_and_remote_transient_retry(self):
+        from io import BytesIO
+        from http.client import RemoteDisconnected
+        from pavilion.connections import ConnectedModel
+        from pavilion.provider import RateLimit
+
+        conn = Connection("b", "remote", "chat", "https://api.example.test/v1/chat/completions", "bearer", "k")
+        remote = ConnectedModel("m1", conn)
+        with patch.object(remote, "open", return_value=BytesIO(json.dumps({"error": {"code": 429, "message": "slow down"}}).encode())):
+            with self.assertRaises(RateLimit):
+                remote.complete([], [])
+
+        agent = Mock()
+        agent.cancelled.wait.return_value = False
+        remote.open = Mock(side_effect=[
+            RemoteDisconnected("dropped"),
+            BytesIO(json.dumps({"choices": [{"message": {"content": "recovered"}}]}).encode()),
+        ])
+        out = Agent._infer(agent, remote, [], [], "run", float("inf"), Ledger(Options(calls=3)))
+        self.assertEqual(out["content"], "recovered")
+        self.assertEqual(remote.open.call_count, 2)

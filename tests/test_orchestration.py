@@ -148,3 +148,13 @@ class OrchestrationTests(TestCase):
         self.assertIn("Keep the value at 2.", self.requests[-1][1]["messages"][1]["content"])
         with self.assertRaises(RunError):
             self.agent.steer(run_id, "Too late.")
+
+    def test_budget_exhaustion_preserves_partial_work_and_patch(self):
+        replies = iter([edit(1, 2), edit(2, 3)])
+        self.respond = lambda body: next(replies)
+        record = self.finish(self.start(calls=1), "failed")
+        self.assertIn("request limit", record["answer"])
+        self.assertIn("Partial changes (1 file(s))", record["answer"])
+        self.assertIn("+    return 2", record["diff"])
+        self.assertTrue(record["patch_hash"])
+        self.assertTrue(any("Preserved partial worktree patch" in e["message"] for e in record["events"]))

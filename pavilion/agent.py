@@ -484,7 +484,10 @@ class Agent:
 
     def _infer(self, adapter, context, tools, run_id, deadline, ledger=None, adviser=False):
         adaptive = isinstance(adapter, AdaptiveModel)
-        attempts = 1 if adviser else (len(adapter.pool) + 1 if adaptive else 2)
+        if adviser:
+            attempts = 2 if adaptive and deadline - time.monotonic() >= 25 and ledger and ledger.calls + 2 < ledger.options.calls else 1
+        else:
+            attempts = len(adapter.pool) + 1 if adaptive else 2
         for attempt in range(attempts):
             if adaptive:
                 self._assert_active()
@@ -507,11 +510,11 @@ class Agent:
             if isinstance(adapter, CompatibleModel):
                 adapter.timeout = min(30 if adviser else 60, remaining)
                 if adaptive:
-                    # Reserve time for a second endpoint model, even on short runs.
-                    cap = 15 if adviser else (25 if adapter.effort == "low" else 40)
+                    # Reserve headroom for a fallback model without starving medium/high reasoning.
+                    cap = 20 if adviser else (28 if adapter.effort == "low" else 50)
                     if not adviser and len(adapter.ready()) >= 3:
-                        cap = min(cap, 18 if adapter.effort == "low" else 28)
-                    adapter.timeout = min(cap, remaining / 2 if len(adapter.ready()) > 1 and remaining > 12 else remaining)
+                        cap = min(cap, 24 if adapter.effort == "low" else 42)
+                    adapter.timeout = min(cap, max(15.0, remaining * 0.65) if len(adapter.ready()) > 1 and remaining > 20 else remaining)
             if ledger:
                 ledger.reserve(adviser)
             try:
@@ -540,12 +543,24 @@ class Agent:
                         adapter.cooled_down = True
                         continue
                     raise
-                if adaptive and not adviser and adapter.fallback(exc):
+                if adaptive and attempt + 1 < attempts and adapter.fallback(exc):
                     self.store.event(run_id, "warning", f"{exc} Switching to {adapter.model}.")
                     continue
-                if not isinstance(exc, ProviderTimeout) or attempt or adviser or not adapter.local:
+                transient = isinstance(exc, ProviderTimeout) or bool(
+                    re.search(r"HTTP (?:408|500|502|503|504)\.$|^Could not reach ", str(exc))
+                )
+                can_retry = (
+                    not adaptive and not adviser and attempt == 0 and transient
+                    and (adapter.local or deadline - time.monotonic() > 10)
+                    and (not ledger or (not ledger.options.tokens and ledger.calls < ledger.options.calls))
+                )
+                if not can_retry:
                     raise
-                self.store.event(run_id, "warning", f"{exc} Retrying local inference once.")
+                if not adapter.local:
+                    self.cancelled.wait(min(1.0, max(0.0, deadline - time.monotonic() - 5)))
+                    self._assert_active()
+                label = "local inference" if adapter.local else "provider request"
+                self.store.event(run_id, "warning", f"{exc} Retrying {label} once.")
             else:
                 if time.monotonic() >= deadline:
                     raise RunError("Overall run deadline reached during inference.")
@@ -655,6 +670,16 @@ class Agent:
                     text, marker = chat.point(text)
                     if marker:
                         self.store.event(run_id, "marker", json.dumps(marker, ensure_ascii=False))
+                    text, drafted = chat.workflow(text)
+                    if drafted and self.desktop.available:
+                        try:
+                            meta = self.desktop.target_meta or {}
+                            draft = self.desktop.draft_from_steps(
+                                drafted, meta.get("width"), meta.get("height"), normalized=True
+                            )
+                            self.store.event(run_id, "workflow_draft", json.dumps(draft, ensure_ascii=False))
+                        except ValueError:
+                            pass
                 status, answer = "completed", text
                 return
             revision = parent["commit_hash"] if parent and parent.get("commit_hash") else git(self.repo, "rev-parse", "HEAD").strip()
@@ -682,6 +707,12 @@ class Agent:
             if image:
                 tools.append(tool("mark_frame", "Mark a point on this attached frame only. Use integer x and y from 0 to 1000 relative to width and height. No desktop action.",
                                   {"x": "integer", "y": "integer", "label": "string"}))
+                if self.desktop.available:
+                    tools.append(tool(
+                        "draft_desktop_workflow",
+                        "Draft a reviewable Windows workflow for explicit user approval. Never executes actions. Coordinates x, y use 0 to 1000 relative to the attached frame.",
+                        {"steps": {"type": "array", "items": {"type": "object"}}},
+                    ))
             if self.qa_port:
                 tools.append(BROWSER_TOOL)
                 if mode == "code":
@@ -837,7 +868,9 @@ class Agent:
                 retry_note = ""
                 if not calls:
                     if last_errors:
-                        raise RunError("The last tool actions failed. Review activity for details.")
+                        note = (result.get("content") or "").strip()
+                        detail = f" Model note: {note[:180]}" if note else ""
+                        raise RunError("The last tool actions failed. Review activity for details." + detail)
                     if policy.verify:
                         candidate = worktree_diff(worktree)
                         fingerprint = sha256(candidate).digest()
@@ -996,6 +1029,11 @@ class Agent:
                     if len(diff) > MAX_INLINE_DIFF:
                         self.store.event(run_id, "warning", "Diff preview exceeded the limit. Review the full diff in the worktree.")
                         diff = diff[:MAX_INLINE_DIFF] + "\n[Diff preview truncated]"
+                    if status in ("failed", "cancelled") and diff.strip():
+                        changed_files = diff.count("diff --git ") or 1
+                        self.store.event(run_id, "status", f"Preserved partial worktree patch ({changed_files} file(s)) for review.")
+                        if "preserved" not in answer.lower() and "worktree" not in answer.lower():
+                            answer = (answer + f" Partial changes ({changed_files} file(s)) were preserved in the worktree patch for review or follow-up.")[:750]
                 except (WorkspaceError, OSError):
                     if policy.verify:
                         checks_verified = False
@@ -1065,6 +1103,13 @@ class Agent:
                 raise RunError("Use coordinates 0 to 1000 and a short label of up to 100 characters.")
             self.store.event(run_id, "marker", json.dumps(args, ensure_ascii=False))
             return {"marked": True}
+        if name == "draft_desktop_workflow" and self.desktop.available:
+            meta = self.desktop.target_meta or {}
+            draft = self.desktop.draft_from_steps(
+                args["steps"], meta.get("width"), meta.get("height"), normalized=True
+            )
+            self.store.event(run_id, "workflow_draft", json.dumps(draft, ensure_ascii=False))
+            return {"drafted": True, "steps": draft["steps"], "warnings": draft["warnings"]}
         if name == "find_context":
             result = workspace.find_context(args["query"])
             self.store.event(run_id, "tool", f"Found {len(result['matches'])} anchors across {result['scanned']} scanned files.")

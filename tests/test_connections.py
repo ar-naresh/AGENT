@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from unittest.mock import patch
 
-from pavilion.connections import ConnectedModel, Connections, PRESETS, ProviderError
+from pavilion.connections import ConnectedModel, Connection, Connections, PRESETS, ProviderError
 from pavilion.provider import DEFAULT_MODEL
 from pavilion.screen import Desktop, validate_image
 import test_pavilion
@@ -154,6 +154,14 @@ class ConnectionsTest(unittest.TestCase):
                 api("/api/mcp/action", {"server": "example", "action": "tool", "item": "change"})
             api("/api/connections/remove", {"id": connected["id"]})
             self.assertEqual(api("/api/connections")["connections"], [])
+
+    def test_protocol_refusal_and_empty_error_mapping(self):
+        gem = ConnectedModel("gemini-2.5", Connection("g", "Gem", "gemini", PRESETS["gemini"].url, "x-goog-api-key", "k"))
+        with self.assertRaisesRegex(ProviderError, "declined"):
+            gem.parse_payload({"candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}]})
+        ant = ConnectedModel("claude", Connection("a", "Ant", "anthropic", PRESETS["anthropic"].url, "x-api-key", "k"))
+        with self.assertRaisesRegex(ProviderError, "invalid completion"):
+            ant.parse_payload({"content": [], "stop_reason": "end_turn"})
 
 
 if __name__ == "__main__":
