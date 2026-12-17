@@ -332,25 +332,57 @@
     byId("screen-clear").disabled = true;
   });
 
-  let binding="";
-  const scriptBox=byId("workflow-script"), confirmSteps=byId("workflow-ok"), runSteps=byId("workflow-run"), stopSteps=byId("workflow-stop");
+  let binding="", recoveryScript="";
+  const scriptBox=byId("workflow-script"), confirmSteps=byId("workflow-ok"), runSteps=byId("workflow-run"), stopSteps=byId("workflow-stop"), recoverSteps=byId("workflow-recover"), workflowReport=byId("workflow-report");
   function resetSteps(){
     confirmSteps.checked=false;
     runSteps.disabled=true;
   }
-  scriptBox.oninput=resetSteps;
+  scriptBox.oninput=()=>{
+    resetSteps();
+    if(recoverSteps) recoverSteps.hidden=true;
+  };
   confirmSteps.onchange=()=>{runSteps.disabled=!confirmSteps.checked || !binding || !scriptBox.value.trim();};
   stopSteps.onclick=()=>api("/api/desktop/stop",{}).catch(e=>byId("desktop-status").textContent=e.message);
+  if(recoverSteps){
+    recoverSteps.onclick=()=>{
+      if(!recoveryScript) return;
+      scriptBox.value=recoveryScript;
+      resetSteps();
+      recoverSteps.hidden=true;
+      workflowReport.textContent="Loaded remaining unexecuted steps. Bind window if needed and review every step before running.";
+    };
+  }
   runSteps.onclick=async()=>{
     if(!confirmSteps.checked || !binding) return;
     resetSteps();
+    recoveryScript="";
+    if(recoverSteps) recoverSteps.hidden=true;
+    if(workflowReport) workflowReport.textContent="";
     stopSteps.disabled=false;
     byId("desktop-bind").disabled=scriptBox.disabled=confirmSteps.disabled=true;
     const status=byId("desktop-status");
     status.textContent="Focus the selected window now. Hold Esc to stop.";
     try {
-      const info=await api("/api/desktop/plan",{script:scriptBox.value,binding,approved:true});
-      status.textContent=info.steps+" steps sent or checked. Verify the result in "+info.title;
+      const response=await fetch("/api/desktop/plan",{
+        method:"POST",
+        headers:{"X-Pavilion-Token":token,"Content-Type":"application/json"},
+        body:JSON.stringify({script:scriptBox.value,binding,approved:true})
+      });
+      const info=await response.json();
+      if(!response.ok){
+        if(info.report?.remaining_script){
+          recoveryScript=info.report.remaining_script;
+          if(recoverSteps) recoverSteps.hidden=false;
+          if(workflowReport) workflowReport.textContent=`Completed ${info.report.steps_completed} of ${info.report.total_steps} steps before stopping at step ${info.report.failed_step}.`;
+        }
+        throw new Error(info.error || "Workflow failed.");
+      }
+      const verified=info.verified ? (info.changed ? "Window changed." : "Window unchanged.") : "Visual change not sampled.";
+      status.textContent=info.steps+" steps sent or checked. Verify the result in "+info.title+". "+verified;
+      if(workflowReport && Array.isArray(info.trace)){
+        workflowReport.textContent=info.trace.map(t=>`${t.step}. ${t.action} (${t.elapsed_ms}ms)`).join(" · ");
+      }
     } catch(e){ status.textContent=e.message; }
     finally {
       stopSteps.disabled=true;
@@ -365,8 +397,9 @@
       byId("workflow-target").textContent="no window selected";
       const info = await api("/api/desktop/bind", {});
       binding=info.binding;
-      byId("workflow-target").textContent=info.title;
-      byId("desktop-status").textContent = `Selected: ${info.title}`;
+      const size = info.width && info.height ? ` (${info.width}×${info.height})` : "";
+      byId("workflow-target").textContent=info.title + size;
+      byId("desktop-status").textContent = `Selected: ${info.title}${size}`;
     } catch (error) {
       byId("desktop-status").textContent = error.message;
     }

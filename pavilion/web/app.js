@@ -437,7 +437,7 @@ async function start() {
     if (info.browser_target) byId("browser-target").textContent = typeof info.browser_target === "number"
       ? `http://127.0.0.1:${info.browser_target}` : info.browser_target;
     byId("desktop-form").hidden = !info.desktop;
-    voiceInfo = { whisper: info.microphone, paradee: info.paradee || {}, limit: info.speech_limit };
+    voiceInfo = { whisper: info.microphone, windowsVoice: Boolean(info.windows_voice), paradee: info.paradee || {}, limit: info.speech_limit };
     document.dispatchEvent(new Event("pavilion-voice-ready"));
     const history = await api("/api/runs");
     selected = history.runs[0]?.id ?? null;
@@ -742,6 +742,21 @@ function inspector(run) {
   for (const m of messages("browser")) {
     const shot = m.match(/Screenshot ([a-f0-9]{32})$/);
     if (shot) outputs.append(action("View screenshot", () => showScreenshot(shot[1])));
+  }
+  const drafted = messages("workflow_draft").at(-1);
+  if (drafted && !byId("desktop-form").hidden) {
+    try {
+      const draft = JSON.parse(drafted);
+      if (draft?.script) {
+        outputs.append(action("Review drafted workflow", () => {
+          byId("workflow-script").value = draft.script;
+          byId("workflow-script").dispatchEvent(new Event("input"));
+          byId("workflow").open = true;
+          openSettings("desktop-bind");
+          byId("desktop-status").textContent = (draft.warnings || []).join(" ") || "Review every drafted step and bind the window before approving.";
+        }));
+      }
+    } catch {}
   }
   if (run && !active.has(run.status)) outputs.append(action("Export chat", () => byId("export-run").click()));
   if (!outputs.childNodes.length) outputs.textContent = "No outputs yet";

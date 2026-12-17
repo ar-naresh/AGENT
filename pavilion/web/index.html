@@ -287,11 +287,13 @@
               <details id="workflow">
                 <summary>Run a desktop workflow</summary>
                 <p>One step per line, up to 12. Use client coordinates. Hold Esc to abort. Steps already sent cannot be undone.</p>
-                <label>Steps<textarea id="workflow-script" rows="5" maxlength="2048" placeholder="wait-color 25 30 #ffffff&#10;click 25 30&#10;type Hello"></textarea></label>
-                <p>Also supports move, scroll-up, scroll-down, tab, enter and arrow names. Color waits expire after four seconds.</p>
+                <label>Steps<textarea id="workflow-script" rows="5" maxlength="2048" placeholder="wait-color 25 30 #ffffff&#10;click 25 30&#10;type Hello&#10;wait-change&#10;verify-change"></textarea></label>
+                <p>Supports click, move, scroll-up, scroll-down, wait-color X Y #RRGGBB, wait-change [X Y W H], pause MS, verify-change, type, tab, enter and arrow names. Color/change waits expire after 4 seconds.</p>
                 <label><input id="workflow-ok" type="checkbox"> I reviewed every step for <span id="workflow-target">no window selected</span></label>
                 <button id="workflow-run" type="button" disabled>Run in 3 seconds</button>
                 <button id="workflow-stop" type="button" disabled>Stop workflow</button>
+                <button id="workflow-recover" type="button" class="quiet" hidden>Load remaining steps</button>
+                <p id="workflow-report" class="secondary" role="status"></p>
               </details>
               <p id="desktop-status" role="status"></p>
             </form>
@@ -305,6 +307,8 @@
     <label id="interrupt-label" class="consent" hidden><input id="interrupt-voice" type="checkbox">Use mic to interrupt playback</label>
     <label>Speech language<select id="speech-language"><option value="auto">Auto detect</option><option value="en">English</option><option value="ta">Tamil</option></select></label>
     <button type="button" class="quiet" id="discover-speech" hidden>Check installed dictation languages</button>
+    <div class="actions"><button type="button" class="quiet" id="diagnose-voice" hidden>Test microphone &amp; speech</button></div>
+    <p id="voice-diagnostic" class="secondary" role="status"></p>
   </details>
 </dialog>
 </body>

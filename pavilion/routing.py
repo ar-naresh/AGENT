@@ -24,7 +24,7 @@ def choose(prompt, skill="auto", image=False):
 def prioritize(tools, prompt, skills):
     preferred = []
     if "screen-guide" in skills:
-        preferred.append("mark_frame")
+        preferred.extend(["mark_frame", "draft_desktop_workflow"])
     if "visual-qa" in skills:
         preferred.extend(["inspect_local_page", "test_local_browser"])
     if re.search(r"\bmcp\b", prompt, re.I):

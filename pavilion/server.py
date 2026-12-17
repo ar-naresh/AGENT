@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -111,7 +112,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     **project.info(), "model": DEFAULT_MODEL, "checks": bool(agent.check_command),
                     "paradee": PARADEE_VOICES if playback else {}, "speech_limit": MAX_SPEECH_TEXT,
                     "skills": sorted(SKILLS), "local": agent.local_port is not None,
-                    "profiles": list(CONTEXT_PROFILES), "microphone": agent.voice is not None, "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
+                    "profiles": list(CONTEXT_PROFILES), "microphone": agent.voice is not None, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
                 })
                 return
             if path == "/api/connections":
@@ -201,7 +202,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     "/api/projects/pick", "/api/projects/open",
                     "/api/runs", "/api/browser", "/api/jobs", "/api/connections", "/api/connections/test", "/api/mini", "/api/connections/models",
                     "/api/connections/remove", "/api/mcp", "/api/mcp/action", "/api/mcp/remove",
-                    "/api/listen", "/api/desktop/plan", "/api/desktop/stop", "/api/desktop/open", "/api/desktop/bind", "/api/desktop/click", "/api/memory", "/api/speech", "/api/steer",
+                    "/api/listen", "/api/desktop/plan", "/api/desktop/draft", "/api/desktop/stop", "/api/desktop/open", "/api/desktop/bind", "/api/desktop/click", "/api/memory", "/api/speech", "/api/steer",
                 }:
                     self._json(404, {"error": "Page not found."})
                     return
@@ -305,7 +306,22 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     self._json(200, listener.action(data))
                     return
                 if path == "/api/desktop/plan":
-                    self._json(200, agent.desktop.run_plan(data.get("script"),data.get("binding"),data.get("approved")))
+                    try:
+                        self._json(200, agent.desktop.run_plan(data.get("script"), data.get("binding"), data.get("approved")))
+                    except ValueError as exc:
+                        self._json(400, {"error": str(exc)[:350], "report": agent.desktop.last_report})
+                    return
+                if path == "/api/desktop/draft":
+                    if not agent.desktop.available:
+                        raise RunError("Windows pointer control is disabled.")
+                    meta = agent.desktop.target_meta or {}
+                    draft = agent.desktop.draft_from_steps(
+                        data.get("steps"),
+                        meta.get("width"),
+                        meta.get("height"),
+                        normalized=data.get("normalized", True) is True,
+                    )
+                    self._json(200, draft)
                     return
                 if path == "/api/desktop/stop":
                     self._json(200, agent.desktop.stop_plan())

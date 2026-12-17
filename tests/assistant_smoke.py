@@ -30,6 +30,7 @@ class AssistantBrowser(TestCase):
             replies=[{"kind":"ready"},{"kind":"wake"},{"kind":"transcript","text":"Give me a short status report"}]
             def simulate(data):
                 if data["cmd"]=="start":return {"owner":"fake"}
+                if data["cmd"]=="diagnose":return {"kind":"diagnostic","ok":True,"text":"Mic OK (peak 35/100)","recognizers":[{"culture":"en-US"}],"devices":["Test Mic"]}
                 return {"events":[replies.pop(0)] if replies else []}
             with patch("pavilion.listener.Listener") as fake:
                 fake.return_value.action.side_effect=simulate
@@ -98,6 +99,10 @@ class AssistantBrowser(TestCase):
                 self.assertEqual(len(requests),2)
                 loc("#assistant-close").click()
                 self.assertTrue(page.evaluate("document.querySelector('#screen-video').srcObject===null"))
+                loc("#configure").click()
+                loc("#audio-settings summary").click()
+                loc("#diagnose-voice").click()
+                expect(loc("#voice-diagnostic")).to_contain_text("Mic OK")
                 self.assertEqual(errors,[])
             finally:
                 browser.close()
