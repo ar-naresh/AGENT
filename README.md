@@ -14,6 +14,12 @@ Use **Open folder** in the sidebar or on the home page. Browse or paste an absol
 
 Choose **Connect model** for a provider, enter its model ID, and test the connection. Chat uses recent conversation without repository tools. Short greetings work locally without a model. Plan inspects files. Code can edit a separate copy. Voice controls are in Settings and run details are in the top-right panel.
 
+### Optional Sculta 3D modeling tools
+
+PavilionAgent can connect to the separately installed Sculta MCP server. Install Sculta by following its [official Windows instructions](https://github.com/wrong-nebula/sculta#native-binaries-linux-macos-windows), then copy `sculta.mcp.example.json` to a private config file and start Pavilion with `python -m pavilion home --mcp-config C:\path\to\mcp.json`. The example runs `sculta-mcp` from PATH. Alternatively, use the official Node command `npx -y -p sculta-3d sculta-mcp` in that command array if Node.js is installed. The first `npx` run downloads and executes the package from npm.
+
+In Settings, discover the Sculta tools. Enable **Allow agent runs to call tools from configured MCP servers** for a modeling run. Sculta skill guidance is selected automatically for 3D/CAD requests. The tool is optional and runs as a separate MCP process. PavilionAgent does not include Sculta source. Sculta is GPL-3.0-or-later, so review its terms before redistribution. Modeling tools may write exported assets to the server's working directory. Confirm the advertised arguments and output path before running.
+
 For a specific trusted Git project at launch, run
 
 ```powershell

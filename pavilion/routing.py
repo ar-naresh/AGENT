@@ -2,6 +2,7 @@
 import re
 
 RULES = {
+    "sculta-3d": r"\b(sculta|3d model(?:ing)?|cad model|mesh export|glb|stl|step file)\b",
     "gta-workbook": r"\b(excel|xlsx|workbook|spreadsheet|incident rows?)\b",
     "visual-qa": r"\b(browser|playwright|chromium|viewport|screenshot|dashboard|responsive|layout|visual qa|mobile ui)\b",
     "debug": r"\b(bug|fix|debug|regression|crash\w*|error\w*|failing|broken|traceback)\b|பிழை",
@@ -84,6 +85,8 @@ def prioritize(tools, prompt, skills):
         preferred.extend(["mark_frame", "draft_desktop_workflow"])
     if "visual-qa" in skills:
         preferred.extend(["inspect_local_page", "test_local_browser"])
+    if "sculta-3d" in skills:
+        preferred.extend(["discover_mcp", "call_mcp_tool"])
     if re.search(r"\bmcp\b", prompt, re.I):
         preferred.extend(["discover_mcp", "list_resources", "read_resource", "get_mcp_prompt", "call_mcp_tool"])
     preferred.extend(["find_context", "read_file", "worktree_diff"])

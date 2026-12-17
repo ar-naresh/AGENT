@@ -11,6 +11,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(choose("fix this", ""), [])
         self.assertEqual(choose("fix this", "performance"), ["performance"])
         self.assertEqual(choose("where?", image=True), ["screen-guide"])
+        self.assertEqual(choose("Create a 3D model and export STL with Sculta"), ["sculta-3d"])
 
     def test_no_elevation(self):
         tools = list(READ_TOOLS)

@@ -43,7 +43,7 @@ RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 ACTIVE = {"queued", "running"}
 MODES = {"auto", "chat", "plan", "code"}
 PROVIDERS = {"demo", "nvidia", "local", "connected"}
-SKILLS = {"code-review", "gta-workbook", "visual-qa", "refactor", "debug", "screen-guide", "performance", "mixed-language"}
+SKILLS = {"code-review", "gta-workbook", "visual-qa", "refactor", "debug", "screen-guide", "performance", "mixed-language", "sculta-3d"}
 SKILL_ROOT = Path(__file__).with_name("skills")
 SYSTEM = """You are DEMON, a sharp Jarvis-style coding collaborator built into PavilionAgent.
 Follow the user's goal and constraints. Work only in the provided repository scope.

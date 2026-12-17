@@ -89,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     home.add_argument("--desktop", action="store_true")
     home.add_argument("--open", action="store_true")
     home.add_argument("--local-model-port", type=int)
+    home.add_argument("--mcp-config", type=Path, help="JSON mapping of trusted MCP server names to command arrays.")
     excel = sub.add_parser("excel", help="Append validated incident CSV rows to a workbook copy.")
     excel.add_argument("--workbook", type=Path, required=True)
     excel.add_argument("--csv", type=Path, required=True)
@@ -114,7 +115,9 @@ def main(argv: list[str] | None = None) -> int:
             args.qa_port = None
             args.qa_post_path = []
             args.browser_origin = None
-            args.voice_cli = args.voice_model = args.mcp_config = None
+            args.voice_cli = args.voice_model = None
+            if args.command == "demo":
+                args.mcp_config = None
             args.screen_control = getattr(args, "screen_control", False)
         if not 0 <= args.port <= 65535:
             parser.error("--port must be between 0 and 65535.")
