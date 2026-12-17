@@ -2,7 +2,7 @@
 import re
 
 RULES = {
-    "sculta-3d": r"\b(sculta|3d model(?:ing)?|cad model|mesh export|glb|stl|step file)\b",
+    "sculta-3d": r"\b(sculta|3d\s*(?:model(?:ing)?|cad|mesh|print\w*|render\w*|object|scene|part)|cad model|mesh export|glb|stl|3mf|step file)\b",
     "gta-workbook": r"\b(excel|xlsx|workbook|spreadsheet|incident rows?)\b",
     "visual-qa": r"\b(browser|playwright|chromium|viewport|screenshot|dashboard|responsive|layout|visual qa|mobile ui)\b",
     "debug": r"\b(bug|fix|debug|regression|crash\w*|error\w*|failing|broken|traceback)\b|பிழை",
@@ -39,14 +39,17 @@ _FILE_OR_REPO = re.compile(
 )
 
 
-def infer_mode(prompt: str, *, has_project: bool = False, image: bool = False) -> tuple[str, str]:
+def infer_mode(prompt: str, *, has_project: bool = False, image: bool = False, has_sculta: bool = False) -> tuple[str, str]:
     """Automatically choose between chat, read-only plan, and isolated code modes."""
     text = (prompt or "").strip()
+    is_3d = has_sculta and "sculta-3d" in choose(text, "auto", image)
     if not has_project:
+        if is_3d:
+            return "plan", "Detected 3D modeling request with Sculta tools enabled."
         return "chat", "No project folder open; running in assistant chat."
     if not text:
         return "plan", "Empty prompt routed to read-only inspection."
-    if _CHAT_ONLY.search(text) and not _FILE_OR_REPO.search(text):
+    if _CHAT_ONLY.search(text) and not _FILE_OR_REPO.search(text) and not is_3d:
         return "chat", "Conversational assistant request."
     # Check read-only framing vs explicit mutation/implementation verbs.
     has_edit = bool(_EDIT_INTENT.search(text))
@@ -59,6 +62,8 @@ def infer_mode(prompt: str, *, has_project: bool = False, image: bool = False) -
         re.I,
     ):
         return "plan", "Read-only explanation, review, or analysis request."
+    if is_3d and not _FILE_OR_REPO.search(text):
+        return "plan", "Detected 3D geometry/CAD request; running Sculta tools without modifying repo files."
     if has_edit:
         return "code", "Detected implementation or edit task; using isolated worktree."
     if image:
@@ -86,7 +91,7 @@ def prioritize(tools, prompt, skills):
     if "visual-qa" in skills:
         preferred.extend(["inspect_local_page", "test_local_browser"])
     if "sculta-3d" in skills:
-        preferred.extend(["discover_mcp", "call_mcp_tool"])
+        preferred.extend(["sculta_spec", "sculta_eval", "sculta_inspect", "discover_mcp", "call_mcp_tool"])
     if re.search(r"\bmcp\b", prompt, re.I):
         preferred.extend(["discover_mcp", "list_resources", "read_resource", "get_mcp_prompt", "call_mcp_tool"])
     preferred.extend(["find_context", "read_file", "worktree_diff"])

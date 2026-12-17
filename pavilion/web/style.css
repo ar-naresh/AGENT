@@ -212,3 +212,7 @@ input[type=checkbox] {accent-color:var(--blue);margin:2px 0}
 .check-config{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:10px 0}
 .check-config label{flex:1 1 240px}
 #apply-status{font-size:13px}
+#model-render{margin:10px 0 18px;padding:12px;border:1px solid #353535;border-radius:14px;background:#1a1a1a}
+#model-preview,#sculta-image{max-width:100%;max-height:52vh;height:auto;border-radius:10px;display:block}
+#model-caption{font-size:13px;color:#bbb;margin:8px 0;white-space:pre-wrap}
+#model-downloads,#sculta-links{margin-top:8px}

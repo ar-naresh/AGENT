@@ -21,9 +21,12 @@ class RoutingTests(unittest.TestCase):
 
     def test_infer_mode_routing(self):
         self.assertEqual(infer_mode("Fix bug in counter.py", has_project=False)[0], "chat")
+        self.assertEqual(infer_mode("Create a 3D bracket and export gear.stl", has_project=False, has_sculta=True)[0], "plan")
         self.assertEqual(infer_mode("Who are you?", has_project=True)[0], "chat")
         self.assertEqual(infer_mode("Explain counter.py architecture", has_project=True)[0], "plan")
         self.assertEqual(infer_mode("Review auth.py for issues", has_project=True)[0], "plan")
         self.assertEqual(infer_mode("Fix bug in counter.py", has_project=True)[0], "code")
         self.assertEqual(infer_mode("counter.py la bug fix pannu", has_project=True)[0], "code")
         self.assertEqual(infer_mode("புதிய கோப்பு உருவாக்கு", has_project=True)[0], "code")
+        self.assertEqual(infer_mode("Create a 3D gear and export part.stl with Sculta", has_project=True, has_sculta=True)[0], "plan")
+        self.assertEqual(infer_mode("Create a 3D gear and wire it into app.py", has_project=True, has_sculta=True)[0], "code")

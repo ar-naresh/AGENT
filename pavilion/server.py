@@ -9,17 +9,20 @@ import re
 import secrets
 import shlex
 from urllib.parse import parse_qs, urlsplit
+import uuid
 
 from .agent import Agent, CONTEXT_PROFILES, RUN_ID, RunError, SKILLS
 from .provider import DEFAULT_MODEL, ProviderError
 from .connections import ConnectedModel, PRESETS
 from .projects import ProjectSession, pick_folder
+from .sculta import MIME_TYPES, SCULTA_OUTPUT, ScultaError
 from .voice import LocalWhisperTranscriber, MAX_WAV, MAX_SPEECH_TEXT, PARADEE_VOICES, ParadeeOutput
 
 
 WEB = Path(__file__).with_name("web")
 JOB_PATH = re.compile(r"^/api/jobs/([a-f0-9]{32})/cancel$")
 RUN_PATH = re.compile(r"^/api/runs/([a-f0-9]{32})(?:/(stop|patch|apply))?$")
+MODEL_PATH = re.compile(r"^/api/models/([a-f0-9]{32}|workbench)/([A-Za-z0-9][A-Za-z0-9._-]{0,63})$")
 MAX_REQUEST = 180_000
 
 
@@ -33,6 +36,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
     transcribing = Lock()
     playback = ParadeeOutput.configured()
     browser_checks = Lock()
+    sculta_lock = Lock()
     trial_lock = Lock()
     tested = {}
     assets = {
@@ -121,6 +125,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     "paradee": paradee_voices, "speech_limit": MAX_SPEECH_TEXT,
                     "skills": sorted(SKILLS), "local": agent.local_port is not None,
                     "profiles": list(CONTEXT_PROFILES), "microphone": has_voice_input, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
+                    "sculta": agent.sculta.version() if agent.sculta else "",
                 })
                 return
             if path == "/api/connections":
@@ -144,6 +149,15 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                 query = parse_qs(url.query).get("query", [""])[0][:180]
                 self._json(200, {"runs": agent.store.list(query), "active": agent.run_id is not None})
                 return
+            model_match = MODEL_PATH.fullmatch(path)
+            if model_match:
+                bucket, filename = model_match.groups()
+                if SCULTA_OUTPUT.fullmatch(filename):
+                    base_dir = (agent.state / "models" / bucket).resolve()
+                    target = (base_dir / filename).resolve()
+                    if target.is_relative_to(base_dir) and target.is_file():
+                        self._send(200, target.read_bytes(), MIME_TYPES.get(target.suffix.lower(), "application/octet-stream"))
+                        return
             match = RUN_PATH.fullmatch(path)
             if path.startswith("/api/screenshots/"):
                 identifier = path.rsplit("/", 1)[-1]
@@ -182,6 +196,15 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
         def _post(self, project) -> None:
             agent = project.agent
             path = urlsplit(self.path).path
+            model_match = MODEL_PATH.fullmatch(path)
+            if model_match:
+                bucket, filename = model_match.groups()
+                if SCULTA_OUTPUT.fullmatch(filename):
+                    base_dir = (agent.state / "models" / bucket).resolve()
+                    target = (base_dir / filename).resolve()
+                    if target.is_relative_to(base_dir) and target.is_file():
+                        self._send(200, target.read_bytes(), MIME_TYPES.get(target.suffix.lower(), "application/octet-stream"))
+                        return
             match = RUN_PATH.fullmatch(path)
             cancel_job = JOB_PATH.fullmatch(path)
             try:
@@ -219,7 +242,7 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                         transcribing.release()
                     return
                 if path not in {
-                    "/api/projects/pick", "/api/projects/open", "/api/check-command",
+                    "/api/projects/pick", "/api/projects/open", "/api/check-command", "/api/sculta",
                     "/api/runs", "/api/browser", "/api/jobs", "/api/connections", "/api/connections/test", "/api/mini", "/api/connections/models",
                     "/api/connections/remove", "/api/mcp", "/api/mcp/action", "/api/mcp/remove",
                     "/api/listen", "/api/desktop/plan", "/api/desktop/draft", "/api/desktop/stop", "/api/desktop/open", "/api/desktop/bind", "/api/desktop/click", "/api/memory", "/api/speech", "/api/steer",
@@ -381,6 +404,34 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                 if path == "/api/check-command":
                     argv = agent.set_check_command(data.get("command"), approved=data.get("approved") is True)
                     self._json(200, {"checks": bool(argv), "check_command": shlex.join(argv) if argv else ""})
+                    return
+                if path == "/api/sculta":
+                    if not agent.sculta:
+                        raise RunError("Sculta 3D engine is unavailable.")
+                    if not sculta_lock.acquire(blocking=False):
+                        raise RunError("Another Sculta 3D render is running.")
+                    try:
+                        evidence = uuid.uuid4().hex
+                        preview = agent.state / "screenshots" / f"{evidence}.png"
+                        try:
+                            out = agent.sculta.eval(
+                                data.get("code"),
+                                agent.state / "models" / "workbench",
+                                outputs=data.get("outputs") or [],
+                                preview_path=preview,
+                                unit=data.get("unit", "m"),
+                                dialect=data.get("dialect", "pipe"),
+                                strict=data.get("strict", True) is True,
+                                scene=data.get("scene", False) is True,
+                                view=data.get("view", "quad"),
+                            )
+                        except ScultaError as exc:
+                            raise RunError(str(exc)) from None
+                        if out.get("preview_created"):
+                            out["screenshot"] = evidence
+                        self._json(200, out)
+                    finally:
+                        sculta_lock.release()
                     return
                 mode = data.get("mode", "auto")
                 provider = data.get("provider", "demo")

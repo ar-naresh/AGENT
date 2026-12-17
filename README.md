@@ -16,9 +16,9 @@ Choose **Connect model** for a provider, enter its model ID, and test the connec
 
 ### Optional Sculta 3D modeling tools
 
-PavilionAgent can connect to the separately installed Sculta MCP server. Install Sculta by following its [official Windows instructions](https://github.com/wrong-nebula/sculta#native-binaries-linux-macos-windows), then copy `sculta.mcp.example.json` to a private config file and start Pavilion with `python -m pavilion home --mcp-config C:\path\to\mcp.json`. The example runs `sculta-mcp` from PATH. Alternatively, use the official Node command `npx -y -p sculta-3d sculta-mcp` in that command array if Node.js is installed. The first `npx` run downloads and executes the package from npm.
+When `sculta` (`sculta.exe`) is installed on `PATH`, under `%LOCALAPPDATA%\sculta\bin\sculta.exe`, or set via `PAVILION_SCULTA`, PavilionAgent (DEMON) automatically enables headless pure-Rust 3D modeling via `sculta_spec`, `sculta_eval`, and `sculta_inspect`, exposes the **Sculta 3D Workbench** panel in the UI, renders preview PNGs in the conversation, and serves exported `.glb`/`.stl`/`.obj`/`.step`/`.3mf`/`.svg` files per run (`--no-fs`, isolated output folder). Use `/3d` or ask naturally in **Auto** mode even on Home without an open project folder. Set `PAVILION_SCULTA=off` to disable auto-detection.
 
-In Settings, discover the Sculta tools. Enable **Allow agent runs to call tools from configured MCP servers** for a modeling run. Sculta skill guidance is selected automatically for 3D/CAD requests. The tool is optional and runs as a separate MCP process. PavilionAgent does not include Sculta source. Sculta is GPL-3.0-or-later, so review its terms before redistribution. Modeling tools may write exported assets to the server's working directory. Confirm the advertised arguments and output path before running.
+Alternatively, you can connect the external Sculta MCP server (`sculta.mcp.example.json`) via `python -m pavilion home --mcp-config C:\path\to\mcp.json` when the optional `mcp` Python dependency is installed. PavilionAgent does not bundle Sculta source code (Sculta is GPL-3.0-or-later, executed optionally as an external process).
 
 For a specific trusted Git project at launch, run
 

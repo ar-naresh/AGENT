@@ -20,6 +20,7 @@ import threading
 import uuid
 
 from .qa import inspect_page
+from .sculta import SCULTA_OUTPUT, ScultaEngine, ScultaError
 from .voice import Transcriber
 from .screen import Desktop
 from .resources import ResourceCatalog
@@ -121,6 +122,34 @@ SUMMARY_TOOL = tool(
     "record_plan", "Record or revise a concise milestone and how to verify it.",
     {"milestone": "string", "acceptance": "string"},
 )
+_AUTO_SCULTA = object()
+SCULTA_TOOLS = [
+    tool(
+        "sculta_spec",
+        "Get Sculta-Pipe/Compact 3D modeling language documentation or a specific topic (deform, curves, uv, normals, remesh, scene).",
+        {"topic": "string", "dialect": "string"},
+        optional=("topic", "dialect"),
+    ),
+    tool(
+        "sculta_eval",
+        "Evaluate a Sculta-Pipe script in the headless pure-Rust 3D engine, render a preview PNG, and optionally export 3D files (.glb, .stl, .obj, .step, .3mf, .svg).",
+        {
+            "code": "string",
+            "outputs": {"type": "array", "items": {"type": "string"}},
+            "unit": "string",
+            "strict": {"type": "boolean"},
+            "scene": {"type": "boolean"},
+            "view": "string",
+        },
+        optional=("outputs", "unit", "strict", "scene", "view"),
+    ),
+    tool(
+        "sculta_inspect",
+        "Inspect an exported .glb, .obj, or .stl mesh from the current run.",
+        {"filename": "string", "unit": "string"},
+        optional=("unit",),
+    ),
+]
 
 
 class RunError(ValueError):
@@ -305,7 +334,7 @@ class RunStore:
 class Agent:
     def __init__(
         self, repo: Path, state: Path, check_command: list[str] | None = None, local_port: int | None = None,
-        *, qa_port: int | str | None = None, qa_post_paths: tuple[str, ...] = (), voice: Transcriber | None = None, resources: ResourceCatalog | None = None, desktop: bool = False, has_project: bool = True,
+        *, qa_port: int | str | None = None, qa_post_paths: tuple[str, ...] = (), voice: Transcriber | None = None, resources: ResourceCatalog | None = None, desktop: bool = False, has_project: bool = True, sculta: ScultaEngine | None | object = _AUTO_SCULTA,
     ) -> None:
         self.repo = repo.resolve()
         self.state = state.resolve()
@@ -319,6 +348,7 @@ class Agent:
         self.qa_post_paths = validated_post_paths(qa_port, qa_post_paths)
         self.voice = voice
         self.desktop = Desktop(desktop)
+        self.sculta = ScultaEngine.configured() if sculta is _AUTO_SCULTA else sculta
         self.resources = resources if resources is not None else ResourceCatalog()
         self.connections = Connections()
         self.has_project = bool(has_project)
@@ -387,7 +417,7 @@ class Agent:
         else:
             if mode == "auto":
                 has_proj = self.has_project and (self.repo / ".git").exists()
-                mode, route_reason = infer_mode(prompt, has_project=has_proj, image=bool(image))
+                mode, route_reason = infer_mode(prompt, has_project=has_proj, image=bool(image), has_sculta=bool(self.sculta))
             if not provider or (mode == "chat" and provider == "demo"):
                 raise RunError("Connect a model in Settings → Model connections to continue.")
         if mode == "chat":
@@ -780,6 +810,9 @@ class Agent:
                 if policy.allowMcpTools:
                     tools.append(MCP_CALL_TOOL)
                 self.store.event(run_id, "status", "MCP resources available from " + ", ".join(item["name"] for item in self.resources.list()) + ".")
+            if self.sculta:
+                tools.extend(SCULTA_TOOLS)
+                self.store.event(run_id, "status", "Sculta 3D engine ready.")
             if mode == "code":
                 tools.extend([PATCH_TOOL, CREATE_TOOL, WRITE_TOOL, DELETE_TOOL, DIFF_TOOL])
                 if self.check_command:
@@ -1237,6 +1270,62 @@ class Agent:
             result = self.resources.request(args["server"], action="tool", item=args["tool"], arguments=args.get("arguments"))
             self.store.event(run_id, "tool", f"Called MCP tool {args['tool']} on {args['server']}.")
             return result
+        if name == "sculta_spec" and self.sculta:
+            try:
+                result = self.sculta.spec(args.get("topic", ""), dialect=args.get("dialect", "pipe"))
+            except ScultaError as exc:
+                raise RunError(str(exc)) from None
+            self.store.event(run_id, "tool", f"Loaded Sculta spec ({result['topic']}).")
+            return result
+        if name == "sculta_eval" and self.sculta:
+            out_dir = self.state / "models" / run_id
+            folder = self.state / "screenshots"
+            folder.mkdir(exist_ok=True)
+            evidence = uuid.uuid4().hex
+            preview_path = folder / f"{evidence}.png"
+            try:
+                result = self.sculta.eval(
+                    args["code"],
+                    out_dir,
+                    outputs=args.get("outputs") or [],
+                    preview_path=preview_path,
+                    unit=args.get("unit", "m"),
+                    strict=args.get("strict", True),
+                    scene=args.get("scene", False),
+                    view=args.get("view", "quad"),
+                )
+            except ScultaError as exc:
+                raise RunError(str(exc)) from None
+            if result.get("preview_created"):
+                result["screenshot"] = evidence
+            self.store.event(
+                run_id,
+                "model3d",
+                json.dumps(
+                    {
+                        "run": run_id,
+                        "screenshot": result.get("screenshot", ""),
+                        "exported": result.get("exported", []),
+                        "summary": result.get("summary", "")[:240],
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+            return result
+        if name == "sculta_inspect" and self.sculta:
+            filename = args["filename"]
+            if not SCULTA_OUTPUT.fullmatch(filename):
+                raise RunError("Provide a valid exported 3D filename.")
+            out_dir = (self.state / "models" / run_id).resolve()
+            target = (out_dir / filename).resolve()
+            if not target.is_relative_to(out_dir):
+                raise RunError("3D file must stay inside the run model folder.")
+            try:
+                result = self.sculta.inspect(target, unit=args.get("unit", "m"))
+            except ScultaError as exc:
+                raise RunError(str(exc)) from None
+            self.store.event(run_id, "tool", f"Inspected 3D file {filename}.")
+            return result
         if name in {"inspect_local_page", "test_local_browser"} and self.qa_port:
             actions = args.get("steps")
             result = self.inspect(run_id, args["path"], args["width"], args["height"], actions)
@@ -1386,7 +1475,7 @@ def validate_args(raw: str, expected: dict | None, *, required: set[str] | None 
     if not isinstance(args, dict) or not required <= args.keys() <= expected.keys():
         raise RunError("Arguments do not match the requested tool schema.")
     for name, value in args.items():
-        arg_type = {"string": str, "integer": int, "array": list, "object": dict}[expected[name]["type"]]
+        arg_type = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict}[expected[name]["type"]]
         if arg_type in (list, dict) and isinstance(value, str):
             try:
                 args[name] = value = json.loads(value)

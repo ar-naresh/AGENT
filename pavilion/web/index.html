@@ -62,6 +62,11 @@
         <div class="question" id="question"></div>
         <div id="run-status" class="status" role="status" hidden></div>
         <div id="live-steps" class="live-steps" hidden aria-live="polite"></div>
+        <figure id="model-render" hidden>
+          <img id="model-preview" alt="Sculta 3D preview">
+          <figcaption id="model-caption"></figcaption>
+          <div id="model-downloads" class="actions"></div>
+        </figure>
         <figure id="guide" hidden>
           <canvas id="guide-frame"></canvas>
           <figcaption id="guide-label"></figcaption>
@@ -100,6 +105,22 @@
           <p role="status" id="qa-status"></p>
         </form>
         <img id="qa-image" alt="Browser QA screenshot" hidden>
+      </details>
+      <details id="sculta-panel" class="browser-qa" hidden>
+        <summary>Sculta 3D Workbench</summary>
+        <p id="sculta-version" class="secondary"></p>
+        <form id="sculta-form" class="connection-form">
+          <label>Sculta-Pipe script<textarea id="sculta-code" rows="4" placeholder="box(1.2, 0.8, 0.4) | cut(cyl(0.25, 0.6)) | bevel(top_rim, 0.03)"></textarea></label>
+          <div class="settings">
+            <label>View<select id="sculta-view"><option value="quad">Quad</option><option value="iso">Isometric</option><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label>
+            <label>Unit<select id="sculta-unit"><option value="m">Meters (m)</option><option value="mm">Millimeters (mm)</option><option value="cm">Centimeters (cm)</option></select></label>
+            <label>Export file (optional)<input id="sculta-export" maxlength="64" placeholder="part.glb or part.stl"></label>
+          </div>
+          <button type="submit" id="sculta-run">Render 3D</button>
+          <p role="status" id="sculta-status" class="secondary"></p>
+        </form>
+        <img id="sculta-image" alt="Sculta 3D workbench preview" hidden>
+        <div id="sculta-links" class="actions"></div>
       </details>
     </div>
     <form id="composer">

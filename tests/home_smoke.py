@@ -48,6 +48,13 @@ class HomeBrowser(TestCase):
                     page.locator("#prompt").press("Enter")
                     expect(page.locator("#answer")).to_have_text("Hi! How can I help?")
                     expect(page.locator("#details")).to_be_hidden()
+                    if agent.sculta:
+                        page.locator("#sculta-panel summary").click()
+                        page.locator("#sculta-code").fill("box(1,1,1) | bevel(top_rim, 0.05)")
+                        page.locator("#sculta-export").fill("demo.stl")
+                        page.locator("#sculta-run").click()
+                        expect(page.locator("#sculta-image")).to_be_visible(timeout=15000)
+                        expect(page.locator("#sculta-links button")).to_have_text("Download demo.stl")
                     self.assertFalse((folder / ".git").exists())
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                     self.assertEqual(errors, [])

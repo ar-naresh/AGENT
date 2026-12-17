@@ -11,6 +11,8 @@ let chosenParent = null;
 let renderedRun = null;
 let historySignature = "";
 let evidenceUrl = null;
+let modelRenderUrl = null;
+let scultaWorkbenchUrl = null;
 let screenFrame = "";
 let attachedPreview = null;
 let hasCheck = false;
@@ -214,6 +216,62 @@ function renderLiveSteps(run) {
   box.hidden = badges.length <= 1 && !items.length;
 }
 
+async function downloadModelFile(bucket, filename) {
+  try {
+    const response = await fetch(`/api/models/${bucket}/${encodeURIComponent(filename)}`, { headers: { "X-Pavilion-Token": token } });
+    if (!response.ok) throw new Error((await response.json()).error || "Download unavailable.");
+    downloadFile(await response.blob(), filename);
+  } catch (error) {
+    notice.textContent = error.message;
+  }
+}
+
+function showModelRender(run) {
+  const figure = byId("model-render");
+  const downloads = byId("model-downloads");
+  const events = (run?.events || []).filter(e => e.kind === "model3d");
+  if (!run || !events.length) {
+    figure.hidden = true;
+    downloads.replaceChildren();
+    byId("model-caption").textContent = "";
+    return;
+  }
+  let last = null;
+  try { last = JSON.parse(events.at(-1).message); } catch { last = null; }
+  if (!last) { figure.hidden = true; return; }
+  byId("model-caption").textContent = last.summary || "Sculta 3D geometry render";
+  const allExports = [];
+  for (const e of events) {
+    try {
+      const data = JSON.parse(e.message);
+      for (const f of (data.exported || [])) if (!allExports.includes(f)) allExports.push(f);
+    } catch {}
+  }
+  downloads.replaceChildren(...allExports.map(name => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "quiet";
+    b.textContent = `Download ${name}`;
+    b.onclick = () => void downloadModelFile(run.id, name);
+    return b;
+  }));
+  if (last.screenshot) {
+    void fetch(`/api/screenshots/${last.screenshot}`, { headers: { "X-Pavilion-Token": token } })
+      .then(r => r.ok ? r.blob() : null)
+      .then(blob => {
+        if (!blob || renderedRun?.id !== run.id) return;
+        if (modelRenderUrl) URL.revokeObjectURL(modelRenderUrl);
+        modelRenderUrl = URL.createObjectURL(blob);
+        byId("model-preview").src = modelRenderUrl;
+        byId("model-preview").hidden = false;
+        figure.hidden = false;
+      }).catch(() => {});
+  } else {
+    byId("model-preview").hidden = true;
+    figure.hidden = !allExports.length;
+  }
+}
+
 function renderRun(run) {
   const metrics = run?.metrics;
   const counts = metrics?.reported ? metrics.input + " in / " + metrics.output + " out" +
@@ -273,6 +331,7 @@ function renderRun(run) {
   byId("worktree").textContent = changes ? run?.worktree || "" : "";
   syncComposer();
   inspector(run);
+  showModelRender(run);
   showMarkers(run);
   window.assistantSession?.render(run);
   if (switched || finished) requestAnimationFrame(() => {
@@ -492,6 +551,8 @@ async function start() {
     byId("browser-qa").hidden = !info.qa;
     if (info.browser_target) byId("browser-target").textContent = typeof info.browser_target === "number"
       ? `http://127.0.0.1:${info.browser_target}` : info.browser_target;
+    byId("sculta-panel").hidden = !info.sculta;
+    byId("sculta-version").textContent = info.sculta ? `${info.sculta} · Pure-Rust headless 3D engine` : "";
     byId("desktop-form").hidden = !info.desktop;
     voiceInfo = { whisper: info.microphone, windowsVoice: Boolean(info.windows_voice), paradee: info.paradee || {}, limit: info.speech_limit };
     document.dispatchEvent(new Event("pavilion-voice-ready"));
@@ -623,6 +684,49 @@ byId("qa-form").addEventListener("submit", async event => {
   }
 });
 
+byId("sculta-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const code = byId("sculta-code").value;
+  if (!code.trim()) return;
+  const outName = byId("sculta-export").value.trim();
+  const button = byId("sculta-run");
+  button.disabled = true;
+  byId("sculta-status").textContent = "Evaluating 3D geometry…";
+  byId("sculta-image").hidden = true;
+  byId("sculta-links").replaceChildren();
+  try {
+    const result = await api("/api/sculta", {
+      code,
+      view: byId("sculta-view").value,
+      unit: byId("sculta-unit").value,
+      outputs: outName ? [outName] : [],
+      scene: true,
+    });
+    byId("sculta-status").textContent = (result.summary || "").split("\n")[0] || `Rendered in ${result.elapsed_ms ?? "?"}ms`;
+    if (result.screenshot) {
+      const response = await fetch(`/api/screenshots/${result.screenshot}`, { headers: { "X-Pavilion-Token": token } });
+      if (response.ok) {
+        if (scultaWorkbenchUrl) URL.revokeObjectURL(scultaWorkbenchUrl);
+        scultaWorkbenchUrl = URL.createObjectURL(await response.blob());
+        byId("sculta-image").src = scultaWorkbenchUrl;
+        byId("sculta-image").hidden = false;
+      }
+    }
+    byId("sculta-links").replaceChildren(...(result.exported || []).map(name => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "quiet";
+      b.textContent = `Download ${name}`;
+      b.onclick = () => void downloadModelFile("workbench", name);
+      return b;
+    }));
+  } catch (error) {
+    byId("sculta-status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const jobsPanel = byId("jobs-panel");
 let previousJobs = "";
 
@@ -742,6 +846,7 @@ const SLASH_COMMANDS = [
   { cmd: "/code", hint: "Isolated code edits" },
   { cmd: "/plan", hint: "Read-only inspection" },
   { cmd: "/chat", hint: "Conversation only" },
+  { cmd: "/3d", hint: "Sculta 3D modeling" },
   { cmd: "/review", hint: "Review codebase" },
   { cmd: "/test", hint: "Fix & verify tests" },
   { cmd: "/compact", hint: "Compact 64 KB context" },
@@ -807,6 +912,15 @@ function pickSlashCommand(cmd) {
   }
   if (cmd === "/review") {
     byId("review").click();
+    return;
+  }
+  if (cmd === "/3d") {
+    if (!byId("sculta-panel").hidden) byId("sculta-panel").open = true;
+    mode.value = "auto";
+    syncComposer();
+    byId("skill").value = "sculta-3d";
+    promptField.value = "Create a 3D model with Sculta and export model.glb: ";
+    promptField.focus();
     return;
   }
   if (cmd === "/test") {
@@ -982,6 +1096,12 @@ function inspector(run) {
   for (const m of messages("browser")) {
     const shot = m.match(/Screenshot ([a-f0-9]{32})$/);
     if (shot) outputs.append(action("View screenshot", () => showScreenshot(shot[1])));
+  }
+  for (const m of messages("model3d")) {
+    try {
+      const data = JSON.parse(m);
+      for (const f of (data.exported || [])) outputs.append(action(`3D export · ${f}`, () => downloadModelFile(run.id, f)));
+    } catch {}
   }
   const drafted = messages("workflow_draft").at(-1);
   if (drafted && !byId("desktop-form").hidden) {
