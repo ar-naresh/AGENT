@@ -9,7 +9,7 @@ from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 from pavilion.agent import Agent, RunError
-from pavilion.chat import greeting_answer
+from pavilion.chat import detect_language, greeting_answer
 from pavilion.provider import LocalModel
 import test_pavilion
 from test_pavilion import call, init_repo
@@ -163,3 +163,19 @@ class ChatTests(TestCase):
         self.assertEqual(continued["status"], "completed", continued)
         self.assertIn("+    return 2", continued["diff"])
         self.assertIn("return 1", (self.agent.repo / "counter.py").read_text())
+
+    def test_auto_language_detection_and_tamil_reply_instruction(self):
+        self.assertEqual(detect_language("Explain counter.py"), "en")
+        self.assertEqual(detect_language("வணக்கம், இந்த பிழையை சரி செய்யுங்கள்."), "ta")
+        self.assertEqual(detect_language("counter.py debug pannu"), "mixed")
+        self.assertIn("நல்வரவு", greeting_answer("நன்றி"))
+
+        run = self.send("இந்த கோப்பை விளக்குங்கள்")
+        self.assertEqual(run["status"], "completed")
+        self.assertIn("Tamil", self.bodies[-1]["messages"][0]["content"])
+
+        self.agent.repo = init_repo(self.root / "project_ta")
+        self.reply = {"content": "பதில் தயார்."}
+        plan_run = self.send("counter.py பிழையை பாருங்கள்", mode="plan")
+        self.assertEqual(plan_run["status"], "completed")
+        self.assertTrue(any("Tamil" in e["message"] for e in plan_run["events"]))

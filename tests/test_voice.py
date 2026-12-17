@@ -10,7 +10,7 @@ from unittest.mock import patch
 import wave
 
 from pavilion.listener import Listener
-from pavilion.voice import ParadeeOutput, Transcriber
+from pavilion.voice import LocalWhisperTranscriber, ParadeeOutput, Transcriber
 
 
 def silent_wav(seconds=1):
@@ -113,3 +113,47 @@ class VoiceTests(unittest.TestCase):
             diag = listener.action({"cmd": "diagnose", "approved": True, "language": "en-US"})
             self.assertTrue(diag["ok"])
             self.assertIn("-Language", run_mock.call_args.args[0])
+
+    def test_tamil_and_auto_voices_and_local_whisper_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            en_dir = root / "en"
+            ta_dir = root / "ta"
+            w_dir = root / "whisper"
+            (en_dir / "onnx").mkdir(parents=True)
+            (en_dir / "onnx" / "paradee_int8.onnx").touch()
+            (en_dir / "config.json").touch()
+            ta_dir.mkdir()
+            (ta_dir / "paradee_tamil_mv_int8.onnx").touch()
+            (ta_dir / "vocab.json").touch()
+            w_dir.mkdir()
+            (w_dir / "config.json").touch()
+            (w_dir / "model.safetensors").touch()
+            with patch.dict(os.environ, {
+                "PAVILION_PARADEE": str(en_dir),
+                "PAVILION_PARADEE_TAMIL": str(ta_dir),
+                "PAVILION_WHISPER": str(w_dir),
+            }):
+                out = ParadeeOutput.configured()
+                self.assertIsNotNone(out)
+                voices = out.available_voices()
+                self.assertIn("auto_ta_en", voices)
+                self.assertIn("ta_female", voices)
+                self.assertIn("af_heart", voices)
+                stt = LocalWhisperTranscriber.configured()
+                self.assertIsNotNone(stt)
+
+                wav = silent_wav()
+                def fake_tts(command, **options):
+                    self.assertEqual(options["env"]["PAVILION_PARADEE_TAMIL"], str(ta_dir))
+                    Path(command[-1]).write_bytes(wav)
+                with patch("pavilion.voice.subprocess.run", side_effect=fake_tts):
+                    self.assertEqual(out.synthesize("வணக்கம் hello", "auto_ta_en"), wav)
+
+                with patch("pavilion.voice.subprocess.run") as run_stt:
+                    run_stt.return_value = subprocess.CompletedProcess(
+                        ["python"], 0, stdout=json.dumps({"transcript": "வணக்கம்"}) + "\n", stderr=""
+                    )
+                    info = stt.transcribe_info(wav, "auto")
+                    self.assertEqual(info, {"transcript": "வணக்கம்", "language": "ta"})
+                    self.assertEqual(run_stt.call_args.kwargs["env"]["TRANSFORMERS_OFFLINE"], "1")

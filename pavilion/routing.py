@@ -18,7 +18,10 @@ def choose(prompt, skill="auto", image=False):
         return [skill] if skill else []
     matches = ["screen-guide"] if image else []
     matches.extend(name for name, pattern in RULES.items() if name not in matches and re.search(pattern, prompt, re.I))
-    return matches[:2]
+    picked = matches[:2]
+    if "mixed-language" in matches and "mixed-language" not in picked:
+        picked.append("mixed-language")
+    return picked
 
 
 def prioritize(tools, prompt, skills):

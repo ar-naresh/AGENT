@@ -13,7 +13,7 @@ from .agent import Agent, CONTEXT_PROFILES, RUN_ID, RunError, SKILLS
 from .provider import DEFAULT_MODEL, ProviderError
 from .connections import ConnectedModel, PRESETS
 from .projects import ProjectSession, pick_folder
-from .voice import MAX_WAV, MAX_SPEECH_TEXT, PARADEE_VOICES, ParadeeOutput
+from .voice import LocalWhisperTranscriber, MAX_WAV, MAX_SPEECH_TEXT, PARADEE_VOICES, ParadeeOutput
 
 
 WEB = Path(__file__).with_name("web")
@@ -108,11 +108,17 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                 self._send(200, data, mime)
                 return
             if path == "/api/info":
+                paradee_voices = {}
+                if playback:
+                    avail = getattr(playback, "available_voices", None)
+                    custom = avail() if callable(avail) else None
+                    paradee_voices = custom if isinstance(custom, dict) else PARADEE_VOICES
+                has_voice_input = agent.voice is not None or LocalWhisperTranscriber.configured() is not None
                 self._json(200, {
                     **project.info(), "model": DEFAULT_MODEL, "checks": bool(agent.check_command),
-                    "paradee": PARADEE_VOICES if playback else {}, "speech_limit": MAX_SPEECH_TEXT,
+                    "paradee": paradee_voices, "speech_limit": MAX_SPEECH_TEXT,
                     "skills": sorted(SKILLS), "local": agent.local_port is not None,
-                    "profiles": list(CONTEXT_PROFILES), "microphone": agent.voice is not None, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
+                    "profiles": list(CONTEXT_PROFILES), "microphone": has_voice_input, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
                 })
                 return
             if path == "/api/connections":
@@ -187,14 +193,18 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     self._json(202, {"status": "stopping"})
                     return
                 if path == "/api/voice":
-                    if not agent.voice or self.headers.get_content_type() not in {"audio/wav", "audio/wave"}:
+                    voice_input = agent.voice or LocalWhisperTranscriber.configured()
+                    if not voice_input or self.headers.get_content_type() not in {"audio/wav", "audio/wave"}:
                         raise RunError("Local speech input requires the configured Whisper adapter and WAV audio.")
                     audio = self._body(MAX_WAV)
                     language = parse_qs(urlsplit(self.path).query).get("language", ["auto"])[0]
                     if not transcribing.acquire(blocking=False):
                         raise RunError("Another recording is being transcribed.")
                     try:
-                        self._json(200, {"transcript": agent.voice.transcribe(audio, language)})
+                        if hasattr(voice_input, "transcribe_info"):
+                            self._json(200, voice_input.transcribe_info(audio, language))
+                        else:
+                            self._json(200, {"transcript": voice_input.transcribe(audio, language)})
                     finally:
                         transcribing.release()
                     return

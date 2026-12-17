@@ -6,6 +6,7 @@ class RoutingTests(unittest.TestCase):
     def test_match(self):
         self.assertEqual(choose("Fix the dashboard layout"), ["visual-qa", "debug"])
         self.assertEqual(choose("பிழை"), ["debug", "mixed-language"])
+        self.assertEqual(choose("Fix bug and refactor counter.py pannu"), ["debug", "refactor", "mixed-language"])
         self.assertEqual(choose("Excel report"), ["gta-workbook"])
         self.assertEqual(choose("fix this", ""), [])
         self.assertEqual(choose("fix this", "performance"), ["performance"])

@@ -19,23 +19,14 @@ Example from the extracted app directory, with an existing Git project and previ
 python -m pavilion serve --repo "C:\Projects\Example" --voice-cli "C:\Speech\whisper-cli.exe" --voice-model "C:\Speech\ggml-tiny-q5_1.bin" --open
 ```
 
-## Optional compact playback model
+## Optional compact playback and local multilingual STT
 
-[Paradee 1.3](https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3) has an 8.5 MB quantized model for English, Hindi, French and Spanish speech output. This is a possible match for the advertised 9 MB model. It cannot transcribe speech or read Tamil. [Python runtime dependencies](https://github.com/sahilmahendrakar/paradee/blob/main/pyproject.toml) and the English dictionary add to the download and memory requirements. For the smallest installation, use the system voice.
+- **English, Hindi, French, Spanish (`Paradee-8M-v1.3`)**: `onnx/paradee_int8.onnx` (~8.46 MB, Apache-2.0) at `~/.pavilion/voices/paradee-1.3` (or `PAVILION_PARADEE`).
+- **Tamil (`paradee-tamil-tts`)**: `paradee_tamil_mv_int8.onnx` (~8.49 MB, Apache-2.0) at `~/.pavilion/voices/paradee-tamil` (or `PAVILION_PARADEE_TAMIL`) provides `ta_female` and `ta_male`. When both models are present, **Auto · Tamil & English (`auto_ta_en`)** automatically routes Tamil and English segments to their respective 9 MB ONNX models and joins them into one 24 kHz WAV using `onnxruntime` and `espeakng-loader` (no PyTorch or `spaCy` required).
+- **Multilingual Whisper input (`whisper-tiny-onnx` / `whisper.cpp`)**: In addition to `--voice-cli` + `--voice-model`, PavilionAgent auto-discovers an offline `onnx-community/whisper-tiny` model at `~/.pavilion/voices/whisper-tiny-onnx` (or `PAVILION_WHISPER`), supporting **Auto detect**, **English**, and **Tamil** completely offline (`HF_HUB_OFFLINE=1`).
+- **Automatic language understanding**: PavilionAgent detects Tamil (`ta`), English (`en`), and mixed Tamil/English (`mixed` / Tanglish) inputs in Chat, Plan, and Code modes and instructs the connected model to reply in the matching language while preserving exact identifiers and paths.
 
-To enable optional Paradee, use an isolated virtual environment and a local model directory. The following setup commands require internet access and install third-party software. Review [the upstream project](https://github.com/sahilmahendrakar/paradee) and use a trusted revision for reproducible installs.
-
-```powershell
-python -m venv .voice-env
-$python = ".\.voice-env\Scripts\python.exe"
-& $python -m pip install "git+https://github.com/sahilmahendrakar/paradee"
-& $python -m spacy download en_core_web_sm
-$env:PAVILION_PARADEE = Join-Path $HOME ".pavilion\voices\paradee-1.3"
-& $python -c "import os; from huggingface_hub import snapshot_download; snapshot_download('sahilmahendrakar/Paradee-8M-v1.3', allow_patterns=['config.json','onnx/paradee_int8.onnx'], local_dir=os.environ['PAVILION_PARADEE'])"
-& $python -m pavilion serve --repo "C:\Projects\Example" --open
-```
-
-Keep the same PowerShell session for launch or set the variable again. The server checks for the two files at startup. If both exist, choose a **Paradee** voice under a completed result. The Python package must be available in the same environment as the app. The isolated worker uses local paths, disables Hugging Face Hub network access and checks for the English dictionary before use. It reads up to the first 400 characters, limits output to 60 seconds and exits after each preview. Worker startup adds latency. The preview timeout is 25 seconds. System voices can read up to 4,000 characters. Playback stops after four minutes.
+Keep the same PowerShell session for custom environment overrides (`PAVILION_PARADEE`, `PAVILION_PARADEE_TAMIL`, `PAVILION_WHISPER`), or place models in `~/.pavilion/voices/` for automatic discovery. Each isolated preview worker reads up to 400 characters, limits output to 60 seconds, and exits after synthesis. System voices can read up to 4,000 characters. Playback stops after four minutes.
 
 ## Diagnostics and Windows speech setup
 

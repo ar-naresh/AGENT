@@ -807,6 +807,13 @@ class Agent:
             if compact_edit:
                 system_prompt = system_prompt.replace("record a concise plan and acceptance criteria",
                                                       "identify acceptance criteria internally")
+            input_lang = chat.detect_language(prompt)
+            if input_lang == "ta":
+                system_prompt += "\nThe user wrote in Tamil. Reply naturally in clear Tamil script while keeping filenames, code, and identifiers exact."
+                self.store.event(run_id, "language", "Detected input language: Tamil")
+            elif input_lang == "mixed":
+                system_prompt += "\nThe user used mixed Tamil and English (Tanglish). Reply clearly in Tamil script with exact English technical terms and identifiers preserved."
+                self.store.event(run_id, "language", "Detected input language: Tamil/English")
             messages = [
                 {"role": "system", "content": system_prompt + f"\nRun mode: {mode}."},
                 {

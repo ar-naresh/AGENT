@@ -157,8 +157,14 @@
     byId("read-answer").hidden = true;
     const signal = session.controller.signal;
     monitor.disabled = true;
-    const limit = selection.paradee ? voiceInfo.limit : 4000;
     const text = renderedRun?.answer || byId("answer").textContent;
+    const hasTamil = /[\u0b80-\u0bff]/.test(text);
+    const tamilSystemVoice = hasTamil ? [...voice.options].find(o => o.localVoice?.lang?.toLowerCase().startsWith("ta")) : null;
+    const tamilParadee = (!selection.paradee && hasTamil && !tamilSystemVoice)
+      ? ([...voice.options].find(o => o.paradee === "auto_ta_en") || [...voice.options].find(o => o.paradee === "ta_female"))
+      : null;
+    const activeSelection = tamilParadee || selection;
+    const limit = activeSelection.paradee ? voiceInfo.limit : 4000;
     const excerpt = text.slice(0, limit);
     const end = () => {
       if (session === speaking) stopSpeaking(text.length > limit ? "Preview finished." : "");
@@ -167,12 +173,12 @@
       if (session === speaking) stopSpeaking("Playback failed. Check the selected voice and microphone.");
     };
     try {
-      if (selection.paradee) {
+      if (activeSelection.paradee) {
         playback.textContent = "Preparing a local voice preview…";
         const response = await fetch("/api/speech", {
           method: "POST", signal,
           headers: { "X-Pavilion-Token": token, "Content-Type": "application/json" },
-          body: JSON.stringify({ voice: selection.paradee, text: excerpt }),
+          body: JSON.stringify({ voice: activeSelection.paradee, text: excerpt }),
         });
         if (!response.ok) {
           const failure = await response.json();
@@ -201,10 +207,11 @@
         (monitor.checked ? " Mic on." : "") + " Esc stops playback.";
       if (session.audio) await session.audio.play();
       else {
-        if (!selection.localVoice?.localService) throw new Error();
+        const chosenVoice = tamilSystemVoice?.localVoice || activeSelection.localVoice;
+        if (!chosenVoice?.localService) throw new Error();
         const speech = session.utterance = new SpeechSynthesisUtterance(excerpt);
-        speech.voice = selection.localVoice;
-        speech.lang = selection.localVoice.lang;
+        speech.voice = chosenVoice;
+        speech.lang = chosenVoice.lang;
         speech.onend = end;
         speech.onerror = error;
         synth.speak(speech);
@@ -226,7 +233,7 @@
     status.textContent = message;
   }
 
-  function addTranscript(session, transcript) {
+  function addTranscript(session, transcript, detectedLang = "") {
     if (session !== recording) return;
     if (!transcript?.trim()) return finish(session, "No speech detected.");
     const value = [prompt.value.trimEnd(), transcript.trim()].filter(Boolean).join("\n");
@@ -234,7 +241,9 @@
     prompt.value = value;
     prompt.dispatchEvent(new Event("input", { bubbles: true }));
     prompt.focus();
-    finish(session, "Transcript added. Review it before sending.");
+    const langLabel = language.value === "auto" && detectedLang === "ta" ? " (Tamil)" :
+      language.value === "auto" && detectedLang === "en" ? " (English)" : "";
+    finish(session, `Transcript added${langLabel}. Review it before sending.`);
   }
 
   function wav({ buffer, frames }) {
@@ -278,7 +287,7 @@
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      addTranscript(session, data.transcript);
+      addTranscript(session, data.transcript, data.language || "");
     } catch (error) {
       finish(session, error.message);
     }

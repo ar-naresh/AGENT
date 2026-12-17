@@ -32,6 +32,7 @@ class Listener:
         self.lock = threading.RLock()
         self.worker = None
         self.reader = None
+        self.err_reader = None
         self.events = deque(maxlen=12)
         self.stderr_lines = deque(maxlen=8)
         self.owner = ""
@@ -41,6 +42,7 @@ class Listener:
         with self.lock:
             worker, self.worker = self.worker, None
             self.reader = None
+            self.err_reader = None
             self.events.clear()
             self.stderr_lines.clear()
             self.owner = ""
@@ -149,7 +151,8 @@ class Listener:
                 self.until = time.monotonic() + 25
                 reader = self.reader = threading.Thread(target=self._read, args=(worker,), daemon=True)
                 reader.start()
-                threading.Thread(target=self._read_err, args=(worker,), daemon=True).start()
+                err_reader = self.err_reader = threading.Thread(target=self._read_err, args=(worker,), daemon=True)
+                err_reader.start()
                 threading.Thread(target=self._watch, args=(worker,), daemon=True).start()
                 return {"owner": self.owner}
             if not self.worker or data.get("owner") != self.owner:
@@ -160,11 +163,14 @@ class Listener:
             if cmd != "poll":
                 raise ValueError("Unknown voice action.")
             exited = self.worker.poll() is not None
-            if exited and self.reader is not None:
-                reader = self.reader
+            if exited and (self.reader is not None or self.err_reader is not None):
+                reader, err_reader = self.reader, self.err_reader
                 self.lock.release()
                 try:
-                    reader.join(0.5)
+                    if reader is not None:
+                        reader.join(0.5)
+                    if err_reader is not None:
+                        err_reader.join(0.5)
                 finally:
                     self.lock.acquire()
             if self.worker is None or data.get("owner") != self.owner:
