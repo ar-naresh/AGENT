@@ -35,15 +35,14 @@ function syncComposer() {
   const entry = sessionConnections.find(item => item.id === byId("active-connection").value);
   const model = byId("model").value.trim();
   const auto = byId("auto-model");
-  auto.parentElement.hidden = !(selectedProvider === "connected" && entry?.origin === "integrate.api.nvidia.com" &&
-    ["minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro"].includes(model));
+  auto.parentElement.hidden = !(selectedProvider === "connected" && entry?.origin === "integrate.api.nvidia.com");
   if (auto.parentElement.hidden) auto.checked = false;
   byId("economy-model").disabled = auto.checked;
   byId("auto-trial").hidden = !auto.checked;
   const demo = selectedProvider === "demo";
   const configured = selectedProvider && (selectedProvider !== "connected" || entry);
   byId("model-title").textContent = !configured ? "Connect model" :
-    demo ? "Offline demo" : auto.checked ? "Auto · MiniMax + Kimi" : model || "Set model ID";
+    demo ? "Offline demo" : auto.checked ? "NVIDIA Auto · failover" : model || "Set model ID";
   byId("select-model").title = configured ? (entry?.title || provider.selectedOptions[0].text) + " · " + model : "Connect model";
   byId("active-connection-field").hidden = selectedProvider !== "connected";
   byId("model").disabled = demo;
@@ -545,6 +544,10 @@ async function start() {
     byId("check-command").value = info.check_command || "";
     updateVerify();
     byId("check-status").textContent = info.checks ? "Check: " + (info.check_command || "configured") : "No project check configured";
+    const pluginCount = Array.isArray(info.plugins) ? info.plugins.length : 0;
+    byId("plugin-status").textContent = `${pluginCount} plugin${pluginCount === 1 ? "" : "s"} discovered · ${info.skills.length} skills available` +
+      (info.browser ? (info.chrome_takeover ? " · Chrome tab takeover enabled" : " · persistent browser enabled") : "") +
+      (info.full_computer ? " · full desktop control enabled" : info.desktop ? " · Windows control enabled" : "");
     for (const skill of info.skills) {
       byId("skill").add(new Option(skill.replaceAll("-", " "), skill));
     }

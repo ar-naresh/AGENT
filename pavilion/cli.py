@@ -14,6 +14,7 @@ import webbrowser
 from .agent import Agent, RunError
 from .compare import compare
 from .resources import ResourceCatalog
+from .plugins import PluginCatalog
 from .qa import browser_origin
 from .excel import update_workbook
 from .server import serve
@@ -74,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
     app.add_argument("--voice-model", type=Path, help="Path to a multilingual whisper.cpp model.")
     app.add_argument("--mcp-config", type=Path, help="JSON mapping of trusted MCP resource server names to command arrays.")
     app.add_argument("--screen-control", action="store_true", help="Enable a user-confirmed click in a chosen Windows window.")
+    app.add_argument("--full-computer-control", action="store_true", help="Enable reviewed input and screenshots across the visible Windows desktop.")
+    app.add_argument("--browser", action="store_true", help="Enable a persistent Chromium browser profile for agent web work.")
+    app.add_argument("--chrome-cdp", help="Attach browser tools to an existing Chrome DevTools endpoint, such as http://127.0.0.1:9222.")
     app.add_argument("--desktop", action="store_true", help="Use the optional native desktop window.")
     app.add_argument("--open", action="store_true", help="Open the local browser.")
     app.add_argument("--check-argv", nargs=argparse.REMAINDER, help="Trusted check command and arguments. Must be last.")
@@ -81,11 +85,17 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--port", type=int, default=8765)
     demo.add_argument("--directory", type=Path, default=Path.home() / ".pavilion" / "demo")
     demo.add_argument("--desktop", action="store_true", help="Use the optional native desktop window.")
+    demo.add_argument("--full-computer-control", action="store_true")
+    demo.add_argument("--browser", action="store_true", help="Enable a persistent Chromium browser profile for agent web work.")
+    demo.add_argument("--chrome-cdp")
     demo.add_argument("--open", action="store_true")
     home = sub.add_parser("home", help="Start Chat with Open folder and no demo files.")
     home.add_argument("--port", type=int, default=8765)
     home.add_argument("--directory", type=Path, default=Path.home() / ".pavilion" / "home")
     home.add_argument("--screen-control", action="store_true")
+    home.add_argument("--full-computer-control", action="store_true")
+    home.add_argument("--browser", action="store_true", help="Enable a persistent Chromium browser profile for agent web work.")
+    home.add_argument("--chrome-cdp")
     home.add_argument("--desktop", action="store_true")
     home.add_argument("--open", action="store_true")
     home.add_argument("--local-model-port", type=int)
@@ -133,8 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         voice = Transcriber(args.voice_cli.resolve(), args.voice_model.resolve()) if args.voice_cli else None
         if voice and (not voice.executable.is_file() or not voice.model.is_file()):
             parser.error("The whisper.cpp executable and model must be existing files.")
-        resources = ResourceCatalog(args.mcp_config) if args.mcp_config else None
         repo = repository(args.repo)
+        resources = ResourceCatalog(args.mcp_config, extra_files=PluginCatalog(repo).mcp_files()) if args.mcp_config else None
         repo_id = sha256(os.fsencode(repo)).hexdigest()[:16]
         state = (args.state or (Path.home() / ".pavilion" / repo_id)).resolve()
         if state.is_relative_to(repo):
@@ -142,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.check_argv:
             print(f"Agent-authorized local check: {shlex.join(args.check_argv)}", flush=True)
         with state_lock(state):
-            agent = Agent(repo, state, args.check_argv, args.local_model_port, qa_port=browser_target, qa_post_paths=tuple(args.qa_post_path), voice=voice, resources=resources, desktop=args.screen_control)
+            agent = Agent(repo, state, args.check_argv, args.local_model_port, qa_port=browser_target, qa_post_paths=tuple(args.qa_post_path), voice=voice, resources=resources, desktop=args.screen_control or args.full_computer_control, full_computer=args.full_computer_control, browser=args.browser, chrome_cdp=args.chrome_cdp)
             with serve(agent, args.port, kind="git" if args.command == "serve" else args.command) as server:
                 url = f"http://127.0.0.1:{server.server_port}"
                 print(f"PavilionAgent running at {url}", flush=True)

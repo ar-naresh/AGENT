@@ -318,7 +318,13 @@ class ProjectSession:
                                 repo, kind = snapshot(folder, state), "snapshot"
                         else:
                             repo, kind = snapshot(folder, state), "snapshot"
-                        agent = Agent(repo, state, local_port=old.local_port, voice=old.voice, desktop=old.desktop.available, sculta=old.sculta)
+                        agent = Agent(
+                            repo, state, local_port=old.local_port, voice=old.voice,
+                            desktop=old.desktop.available, full_computer=old.desktop.full_computer,
+                            browser=old.browser is not None,
+                            chrome_cdp=old.browser.cdp_url if old.browser else None,
+                            sculta=old.sculta,
+                        )
                         agent.connections = old.connections
                         new = Project(agent, folder, kind)
                     if new.agent.state != old.state:

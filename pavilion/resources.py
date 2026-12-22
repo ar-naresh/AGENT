@@ -25,17 +25,35 @@ class Transport:
 
 
 class ResourceCatalog:
-    def __init__(self, file: Path | None = None) -> None:
+    def __init__(self, file: Path | None = None, *, extra_files: list[Path] | tuple[Path, ...] = ()) -> None:
         self.servers: dict[str, Transport] = {}
         self.lock = RLock()
-        source = json.loads(file.read_text(encoding="utf-8")) if file else {}
-        if not isinstance(source, dict) or len(source) > 12:
-            raise ResourceError("Configure up to twelve named MCP servers.")
+        sources = [file, *extra_files] if file else list(extra_files)
+        for source_file in sources:
+            self._load(source_file)
+
+    def _load(self, file: Path | None) -> None:
+        if not file:
+            return
+        try:
+            source = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ResourceError(f"Unable to read MCP configuration: {file}") from None
+        if isinstance(source, dict) and isinstance(source.get("mcpServers"), dict):
+            source = source["mcpServers"]
+        if not isinstance(source, dict):
+            raise ResourceError("MCP configuration must be a named server object.")
         for name, config in source.items():
             if isinstance(config, list) and config and all(isinstance(arg, str) and arg and "\0" not in arg for arg in config):
                 self._store(name, Transport("stdio", argv=tuple(config)))
             elif isinstance(config, dict):
-                self.add_remote(name, config.get("transport", "http"), config.get("url"), config.get("token", ""))
+                if isinstance(config.get("command"), str):
+                    args = config.get("args", [])
+                    if not isinstance(args, list) or not all(isinstance(arg, str) and arg for arg in args):
+                        raise ResourceError("MCP stdio args must be a string array.")
+                    self._store(name, Transport("stdio", argv=(config["command"], *args)))
+                else:
+                    self.add_remote(name, config.get("transport", "http"), config.get("url"), config.get("token", ""))
             else:
                 raise ResourceError("Use a command array or a remote transport configuration.")
 

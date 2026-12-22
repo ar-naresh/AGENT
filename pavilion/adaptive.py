@@ -5,7 +5,9 @@ import sqlite3
 import time
 from contextlib import closing
 
-from .connections import ConnectedModel, PRESETS
+import os
+
+from .connections import ConnectedModel, Connection, PRESETS
 from .provider import ProviderTimeout, ProviderError
 
 MINI = "minimaxai/minimax-m3.1-flash"
@@ -121,7 +123,7 @@ def initial(prompt, mode):
 
 class AdaptiveModel(ConnectedModel):
     def __init__(self, selected, connection, prompt, mode):
-        if (selected not in (MINI, KIMI) or connection.endpoint != PRESETS["nvidia"].url
+        if (connection.endpoint != PRESETS["nvidia"].url
                 or connection.protocol != "chat"):
             raise ValueError("Auto requires MiniMax Flash or Kimi Pro on NVIDIA NIM.")
         model, self.effort = initial(prompt, mode)
@@ -130,7 +132,9 @@ class AdaptiveModel(ConnectedModel):
         self.previous = None
         self.cooled_down = False
         self.failed = set()
-        self.pool = (MINI, KIMI) + tuple(m for m in RESERVES if m in connection.routes.catalog)
+        self.pool = tuple(dict.fromkeys((selected, MINI, KIMI) + tuple(
+            m for m in RESERVES if m in connection.routes.catalog
+        )))
 
     def ready(self):
         state = self.connection.routes
@@ -172,7 +176,9 @@ class AdaptiveModel(ConnectedModel):
 
     def fallback(self, error):
         if not (isinstance(error, ProviderTimeout) or
-                re.search(r"HTTP (?:404|408|500|502|503|504)\.$|invalid completion\.$|^Could not reach ", str(error))):
+                re.search(r"HTTP (?:404|408|500|502|503|504)\.$|invalid completion\.$|^Could not reach "
+                          r"|model\b.*(?:not found|unavailable|does not exist|not available)"
+                          r"|(?:no such|unknown) model\b", str(error), re.I)):
             return False
         self.unavailable = self.model
         self.failed.add(self.model)
@@ -210,3 +216,24 @@ class AdaptiveModel(ConnectedModel):
             body["reasoning_effort"] = self.effort
         request.data = json.dumps(body).encode()
         return request
+
+
+class NvidiaFailoverModel(AdaptiveModel):
+    """NVIDIA NIM adapter with a small same-account fallback pool."""
+
+    def __init__(self, selected, prompt, mode, *, automatic=False):
+        key = os.environ.get("NVIDIA_API_KEY")
+        if not key:
+            raise ProviderError("Set NVIDIA_API_KEY in the environment before selecting NVIDIA.")
+        connection = Connection(
+            "environment-nvidia", "NVIDIA NIM", "chat", PRESETS["nvidia"].url, "bearer", key,
+        )
+        super().__init__(MINI, connection, prompt, mode)
+        configured = tuple(
+            item.strip() for item in os.environ.get("PAVILION_NIM_FALLBACK_MODELS", "").split(",")
+            if item.strip()
+        )
+        self.pool = tuple(dict.fromkeys((selected, MINI, KIMI, *configured)))
+        if not automatic:
+            self.model = selected
+            self.effort = "medium"

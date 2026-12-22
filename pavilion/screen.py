@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from io import BytesIO
 import ctypes
 from hashlib import sha256
 import os
@@ -15,7 +16,7 @@ from threading import Event, RLock
 import time
 
 
-KEY_ACTIONS = ("type", "tab", "left", "right", "up", "down", "enter", "escape")
+KEY_ACTIONS = ("type", "tab", "left", "right", "up", "down", "enter", "escape", "space", "home", "end", "backspace", "delete")
 COORD_ACTIONS = ("click", "move", "scroll-up", "scroll-down", "wait-color")
 
 
@@ -31,10 +32,11 @@ def validate_image(image: str) -> None:
 
 
 class Desktop:
-    """Bounded, reviewed Windows input. No background, stealth, or elevated control."""
+    """Reviewed Windows input, optionally extended to the full visible desktop."""
 
-    def __init__(self, enabled: bool = False) -> None:
+    def __init__(self, enabled: bool = False, full_computer: bool = False) -> None:
         self.available = enabled and sys.platform == "win32"
+        self.full_computer = self.available and full_computer
         self.lock = RLock()
         self.cancel = Event()
         self.running = False
@@ -170,7 +172,8 @@ class Desktop:
             raw = text.encode("utf-16-le")
             messages = [(0x102, int.from_bytes(raw[i:i + 2], "little"), 1) for i in range(0, len(raw), 2)]
         else:
-            vk = {"tab": 9, "left": 37, "up": 38, "right": 39, "down": 40, "enter": 13, "escape": 27}[action]
+            vk = {"tab": 9, "left": 37, "up": 38, "right": 39, "down": 40, "enter": 13, "escape": 27,
+                  "space": 32, "home": 36, "end": 35, "backspace": 8, "delete": 46}[action]
             messages = [(0x100, vk, 1), (0x101, vk, 0xC0000001)]
         for kind, value, flags in messages:
             if user.GetForegroundWindow() != handle or not user.PostMessageW(info.focus, kind, value, flags):
@@ -188,6 +191,8 @@ class Desktop:
         from ctypes import wintypes
 
         with self.lock:
+            if self.full_computer:
+                return self._global_click(x, y, action, text)
             if not self.target:
                 raise ValueError("Choose a foreground window before clicking.")
             if not self.running:
@@ -221,6 +226,69 @@ class Desktop:
             elif action in {"scroll-up", "scroll-down"}:
                 user.mouse_event(0x0800, 0, 0, 120 if action == "scroll-up" else -120, 0)
             return {"title": title, "x": x, "y": y, "action": action}
+
+    def _global_click(self, x: int, y: int, action: str, text: str) -> dict:
+        user = self._win32()
+        width, height = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+        if action == "wait-color":
+            raise ValueError("wait-color requires a bound window.")
+        if action in KEY_ACTIONS:
+            self._global_keyboard(user, action, text)
+            return {"scope": "full-screen", "action": action}
+        if not 0 <= x < width or not 0 <= y < height:
+            raise ValueError("Coordinates fall outside the visible desktop.")
+        if not user.SetCursorPos(x, y):
+            raise ValueError("Windows refused the pointer move.")
+        if action == "click":
+            user.mouse_event(0x0002, 0, 0, 0, 0)
+            user.mouse_event(0x0004, 0, 0, 0, 0)
+        elif action in {"scroll-up", "scroll-down"}:
+            user.mouse_event(0x0800, 0, 0, 120 if action == "scroll-up" else -120, 0)
+        return {"scope": "full-screen", "x": x, "y": y, "action": action}
+
+    @staticmethod
+    def _global_keyboard(user, action, text):
+        if action == "type":
+            for character in text:
+                code = ord(character)
+                user.keybd_event(0, code, 0x0004, 0)
+                user.keybd_event(0, code, 0x0006, 0)
+            return
+        vk = {"tab": 9, "left": 37, "up": 38, "right": 39, "down": 40, "enter": 13,
+              "escape": 27, "space": 32, "home": 36, "end": 35, "backspace": 8, "delete": 46}[action]
+        user.keybd_event(vk, 0, 0, 0)
+        user.keybd_event(vk, 0, 0x0002, 0)
+
+    def screenshot(self) -> dict:
+        if not self.available:
+            raise ValueError("Windows pointer control is disabled.")
+        try:
+            from PIL import ImageGrab
+        except ImportError:
+            raise ValueError("Install the desktop extra with Pillow for computer screenshots.") from None
+        from ctypes import wintypes
+
+        with self.lock:
+            user = self._win32()
+            if self.full_computer:
+                width, height = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+                image = ImageGrab.grab(all_screens=True)
+                output = BytesIO()
+                image.save(output, format="JPEG", quality=82, optimize=True)
+                encoded = base64.b64encode(output.getvalue()).decode("ascii")
+                return {"scope": "full-screen", "width": width, "height": height,
+                        "image": "data:image/jpeg;base64," + encoded}
+            handle, _, title, region = self._validate_target(user)
+            top_left = wintypes.POINT(0, 0)
+            bottom_right = wintypes.POINT(region.right, region.bottom)
+            if not user.ClientToScreen(handle, ctypes.byref(top_left)) or not user.ClientToScreen(handle, ctypes.byref(bottom_right)):
+                raise ValueError("The selected window could not be captured.")
+            image = ImageGrab.grab(bbox=(top_left.x, top_left.y, bottom_right.x, bottom_right.y), all_screens=True)
+            output = BytesIO()
+            image.save(output, format="JPEG", quality=82, optimize=True)
+            encoded = base64.b64encode(output.getvalue()).decode("ascii")
+            return {"title": title, "width": region.right, "height": region.bottom,
+                    "image": "data:image/jpeg;base64," + encoded}
 
     def stop_plan(self):
         self.cancel.set()
@@ -261,7 +329,7 @@ class Desktop:
                 steps.append(("verify-change", 0, 0, ""))
             elif line.startswith("type ") and len(line) <= 261 and line.isprintable():
                 steps.append(("type", 0, 0, line[5:]))
-            elif line in ("left", "right", "up", "down", "tab", "enter"):
+            elif line in ("left", "right", "up", "down", "tab", "enter", "escape", "space", "home", "end", "backspace", "delete"):
                 steps.append((line, 0, 0, ""))
             else:
                 raise ValueError(f"Check workflow step {len(steps) + 1}.")
@@ -326,7 +394,7 @@ class Desktop:
             elif act == "type":
                 text = item.get("text", "")
                 lines.append(f"type {text}")
-            elif act in ("left", "right", "up", "down", "tab", "enter"):
+            elif act in ("left", "right", "up", "down", "tab", "enter", "escape", "space", "home", "end", "backspace", "delete"):
                 lines.append(act)
             else:
                 raise ValueError(f"Unsupported drafted action: {act}.")

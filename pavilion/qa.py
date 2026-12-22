@@ -11,6 +11,103 @@ class QAError(ValueError):
     pass
 
 
+class BrowserSession:
+    """Persistent-profile browser automation for ordinary web work.
+
+    Each operation opens the same Chromium profile, so cookies and local
+    storage survive between agent calls without exposing the user's existing
+    Chrome profile.
+    """
+
+    def __init__(self, profile: Path, cdp_url: str | None = None) -> None:
+        self.profile = profile.resolve()
+        self.profile.mkdir(parents=True, exist_ok=True)
+        self.cdp_url = cdp_url or os.getenv("PAVILION_CHROME_CDP_URL") or "http://127.0.0.1:9222"
+
+    @staticmethod
+    def _validate_url(url: str) -> str:
+        if not isinstance(url, str) or not 1 <= len(url) <= 4096:
+            raise QAError("Enter an http, https or file URL.")
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https", "file"} or not parts.netloc and parts.scheme != "file":
+            raise QAError("Use a complete http, https or file URL.")
+        if any(ord(char) < 32 for char in url) or "\\" in url:
+            raise QAError("The browser URL contains invalid characters.")
+        return url
+
+    def _run(self, url: str | None, width: int, height: int, actions: list[dict] | None, destination: Path | None) -> dict:
+        try:
+            from playwright.sync_api import Error, sync_playwright
+        except ImportError:
+            raise QAError("Install PavilionAgent's browser extra and a Playwright Chromium build.") from None
+        if type(width) is not int or type(height) is not int or not 320 <= width <= 1920 or not 300 <= height <= 1440:
+            raise QAError("Select a viewport from 320x300 through 1920x1440.")
+        steps = validate_steps(actions)
+        if url:
+            url = self._validate_url(url)
+        try:
+            with sync_playwright() as playwright:
+                browser = None
+                context = None
+                owns_context = False
+                if self.cdp_url:
+                    try:
+                        browser = playwright.chromium.connect_over_cdp(self.cdp_url)
+                        if browser.contexts:
+                            context = browser.contexts[0]
+                        else:
+                            context = browser.new_context(
+                                viewport={"width": width, "height": height}, accept_downloads=True,
+                            )
+                            owns_context = True
+                    except Error:
+                        browser = None
+                        context = None
+                if context is None:
+                    context = playwright.chromium.launch_persistent_context(
+                        str(self.profile),
+                        executable_path=os.getenv("PAVILION_CHROMIUM") or None,
+                        headless=os.getenv("PAVILION_BROWSER_HEADFUL") != "1",
+                        viewport={"width": width, "height": height},
+                        accept_downloads=True,
+                    )
+                    owns_context = True
+                try:
+                    page = context.pages[-1] if context.pages else context.new_page()
+                    page.set_viewport_size({"width": width, "height": height})
+                    if url:
+                        page.goto(url, wait_until="domcontentloaded", timeout=15_000)
+                    completed = [perform(page, step, allow_private=True) for step in steps]
+                    visible = page.locator("body").inner_text(timeout=5_000)[:20_000]
+                    links = page.locator("a").evaluate_all(
+                        "items => items.slice(0, 80).map(item => ({text: (item.innerText || '').trim().slice(0, 180), href: item.href}))"
+                    )
+                    if destination:
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(destination), animations="disabled", full_page=False)
+                    return {
+                        "url": page.url,
+                        "title": page.title()[:200],
+                        "text": visible,
+                        "links": links,
+                        "steps": completed,
+                    }
+                finally:
+                    if owns_context:
+                        context.close()
+        except (Error, OSError, ValueError) as exc:
+            raise QAError(f"Browser operation failed: {str(exc)[:300]}") from None
+
+    def open(self, url: str, width: int = 1280, height: int = 800, destination: Path | None = None) -> dict:
+        return self._run(url, width, height, [], destination)
+
+    def read(self, url: str | None = None, width: int = 1280, height: int = 800) -> dict:
+        return self._run(url, width, height, [], None)
+
+    def act(self, url: str | None, steps: list[dict], width: int = 1280, height: int = 800, destination: Path | None = None) -> dict:
+        return self._run(url, width, height, steps, destination)
+
+
 def browser_origin(value: str) -> str:
     try:
         address = urlsplit(value)
@@ -143,7 +240,7 @@ def validate_steps(actions: list[dict] | None) -> list[dict]:
     return actions
 
 
-def perform(page, step: dict) -> str:
+def perform(page, step: dict, *, allow_private: bool = False) -> str:
     action = step["action"]
     if action == "wait_text":
         text = step["value"]
@@ -157,7 +254,7 @@ def perform(page, step: dict) -> str:
             "(e) => e.type === 'password' || /password|one-time-code|cc-/.test(e.autocomplete || '')",
             timeout=2000,
         )
-        if private:
+        if private and not allow_private:
             raise QAError("Enter credentials directly in your own browser.")
         target.fill(step.get("value", ""), timeout=4000)
     elif action == "press":

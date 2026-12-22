@@ -39,10 +39,12 @@ _FILE_OR_REPO = re.compile(
 )
 
 
-def infer_mode(prompt: str, *, has_project: bool = False, image: bool = False, has_sculta: bool = False) -> tuple[str, str]:
+def infer_mode(prompt: str, *, has_project: bool = False, image: bool = False, has_sculta: bool = False, has_browser: bool = False, has_desktop: bool = False) -> tuple[str, str]:
     """Automatically choose between chat, read-only plan, and isolated code modes."""
     text = (prompt or "").strip()
     is_3d = has_sculta and "sculta-3d" in choose(text, "auto", image)
+    if (has_browser or has_desktop) and re.search(r"\b(?:browser|website|webpage|url|navigate|open (?:chrome|edge|firefox|notepad|calculator|paint)|click|type on screen|screen|computer)\b", text, re.I):
+        return "plan", "Detected browser or computer request; using enabled interaction tools."
     if not has_project:
         if is_3d:
             return "plan", "Detected 3D modeling request with Sculta tools enabled."

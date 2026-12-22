@@ -6,6 +6,7 @@
   const cache = new Map();
   let requestNumber = 0;
   let catalogId = "";
+  const nimDefaults = ["moonshotai/kimi-k3.1-pro", "minimaxai/minimax-m3.1-flash"];
 
   function filterModels() {
     const query = search.value.toLowerCase().trim();
@@ -169,12 +170,42 @@
         endpoint: byId("endpoint").value, tools: byId("provider-tools").checked, key,
       });
       await loadConnections();
-      byId("model").value = "";
-      useEntry(entry);
+      if (entry && byId("preset").value === "nvidia") await setupNvidia(entry);
+      else {
+        byId("model").value = "";
+        useEntry(entry);
+      }
     } catch (error) {
       providerMessage.textContent = error.message;
     }
   });
+
+  async function setupNvidia(entry) {
+    byId("active-connection").value = entry.id;
+    provider.value = "connected";
+    provider.dispatchEvent(new Event("change"));
+    providerMessage.textContent = "Configuring NVIDIA NIM…";
+    let names = [];
+    try {
+      names = (await api("/api/connections/models", {id: entry.id})).models || [];
+      cache.set(entry.id, names);
+    } catch { /* Use known NIM defaults when catalog access is unavailable. */ }
+    const candidates = [...new Set([...nimDefaults, ...names])];
+    let selected = candidates[0];
+    for (const model of candidates.slice(0, 4)) {
+      try {
+        await api("/api/connections/test", {id: entry.id, model});
+        selected = model;
+        break;
+      } catch { /* Runtime failover handles unavailable models. */ }
+    }
+    byId("model").value = selected;
+    byId("auto-model").checked = true;
+    byId("cloud-allowed").checked = true;
+    syncComposer();
+    rememberProvider();
+    providerMessage.textContent = `NVIDIA NIM ready · ${selected} · automatic failover enabled`;
+  }
 
   async function loadMcp() {
     const { servers } = await api("/api/mcp");

@@ -123,8 +123,8 @@ def serve(agent: Agent, port: int, *, kind: str = "git") -> ThreadingHTTPServer:
                     **project.info(), "model": DEFAULT_MODEL, "checks": bool(agent.check_command),
                     "check_command": shlex.join(agent.check_command) if agent.check_command else "",
                     "paradee": paradee_voices, "speech_limit": MAX_SPEECH_TEXT,
-                    "skills": sorted(SKILLS), "local": agent.local_port is not None,
-                    "profiles": list(CONTEXT_PROFILES), "microphone": has_voice_input, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "browser_target": agent.qa_port,
+                    "skills": list(agent.skill_names), "plugins": agent.plugin_list, "local": agent.local_port is not None,
+                    "profiles": list(CONTEXT_PROFILES), "microphone": has_voice_input, "windows_voice": os.name == "nt", "qa": bool(agent.qa_port), "desktop": agent.desktop.available, "full_computer": agent.desktop.full_computer, "browser": agent.browser is not None, "chrome_takeover": bool(agent.browser and agent.browser.cdp_url), "browser_target": agent.qa_port,
                     "sculta": agent.sculta.version() if agent.sculta else "",
                 })
                 return

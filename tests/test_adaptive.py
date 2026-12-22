@@ -1,7 +1,7 @@
 import json
 import unittest
 from unittest.mock import Mock, patch
-from pavilion.adaptive import AdaptiveModel, MINI, KIMI, initial
+from pavilion.adaptive import AdaptiveModel, NvidiaFailoverModel, MINI, KIMI, initial
 from pavilion.agent import Agent
 from pavilion.budget import Ledger, Options
 from pavilion.connections import Connection, PRESETS
@@ -44,6 +44,13 @@ class Routing(unittest.TestCase):
         self.assertEqual(body["model"], KIMI)
         self.assertEqual(body["reasoning_effort"], "high")
         self.assertNotIn("reasoning_content", body["messages"][0])
+
+    def test_direct_nim_uses_fallback_for_model_unavailable(self):
+        with patch.dict("os.environ", {"NVIDIA_API_KEY": "dummy-key"}, clear=False):
+            model = NvidiaFailoverModel("missing/model", "fix typo", "code")
+        self.assertEqual(model.model, "missing/model")
+        self.assertTrue(model.fallback(ProviderError("NVIDIA model not found.")))
+        self.assertEqual(model.model, MINI)
 
     def test_bounded(self):
         ledger = Ledger(Options(calls=2))
